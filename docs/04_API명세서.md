@@ -132,6 +132,7 @@
   "counts": [ { "category_id": "…", "count": 23 }, { "category_id": "…", "count": 5 } ],
   "weight_kg": 2.35,
   "photo_guide_mode": "bag",
+  "consent_version": "2027-01-group",
   "photos": [ { "path": "incoming/8f1c…/3b2a….jpg", "taken_at": "2027-05-12T10:44:50+09:00" } ]
 }
 ```
