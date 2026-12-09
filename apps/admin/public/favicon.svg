@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <rect width="1024" height="1024" fill="#1F6B45"/>
+  <g transform="translate(512 512)">
+    <circle r="300" fill="#FFFFFF"/>
+    <circle r="300" fill="none" stroke="#CFE6D6" stroke-width="0"/>
+    <!-- 대륙 느낌의 초록 무늬 -->
+    <path d="M-210 -150 C-150 -210 -60 -200 -40 -140 C-20 -90 -90 -60 -80 -10 C-70 40 -150 50 -190 10 C-240 -40 -250 -110 -210 -150Z" fill="#9CCFAE"/>
+    <path d="M60 -230 C130 -230 210 -170 230 -100 C190 -80 130 -110 100 -70 C70 -30 20 -60 20 -120 C20 -170 20 -220 60 -230Z" fill="#9CCFAE"/>
+    <path d="M-60 120 C0 90 90 110 120 170 C140 220 90 270 20 280 C-50 270 -110 230 -110 180 C-110 150 -90 135 -60 120Z" fill="#9CCFAE"/>
+    <!-- 잎 -->
+    <path d="M-10 170 C-10 40 60 -70 190 -120 C210 10 140 130 -10 170Z" fill="#1F6B45"/>
+    <path d="M-10 170 C40 80 90 10 160 -70" fill="none" stroke="#FFFFFF" stroke-width="16" stroke-linecap="round"/>
+  </g>
+</svg>
