@@ -50,7 +50,13 @@ const config: ExpoConfig = {
     ['expo-camera', { cameraPermission: '인증 사진을 찍으려고 카메라를 사용해요.', recordAudioAndroid: false }],
     ['expo-media-library', { savePhotosPermission: '인증 카드를 사진첩에 저장해요.', isAccessMediaLocationEnabled: false }],
     ['@mj-studio/react-native-naver-map', { client_id: naverClientId }],
-    ['expo-build-properties', { android: { minSdkVersion: 28 } }],
+    ['expo-build-properties', {
+      android: {
+        minSdkVersion: 28,
+        // 네이버 지도 SDK는 네이버 자체 저장소에서 받는다
+        extraMavenRepos: ['https://repository.map.naver.com/archive/maven'],
+      },
+    }],
   ],
   extra: {
     apiUrl: process.env.EXPO_PUBLIC_API_URL ?? '',
