@@ -10,6 +10,9 @@ psql -q "$ADMIN_URL" -c "drop database if exists $DB" -c "create database $DB"
 psql -q -v ON_ERROR_STOP=1 "$PGURL" <<'SQL'
 create schema if not exists auth;
 create table if not exists auth.users (id uuid primary key, email text);
+-- Supabase의 auth.uid() 흉내: 테스트에서 set request.jwt.claim.sub = '<관리자 id>'로 로그인한 사람을 정한다
+create or replace function auth.uid() returns uuid language sql stable as $f$
+  select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $f$;
 do $$ begin
   if not exists (select 1 from pg_roles where rolname = 'anon') then create role anon; end if;
   if not exists (select 1 from pg_roles where rolname = 'authenticated') then create role authenticated; end if;
