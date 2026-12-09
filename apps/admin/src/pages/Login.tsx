@@ -30,7 +30,6 @@ export default function Login() {
         <Field label="비밀번호"><input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required /></Field>
         {(error || authError) && <div className="error">{error ?? '이 계정은 관리자 웹을 쓸 수 없어요. 센터에 문의해 주세요.'}</div>}
         <Button kind="primary" type="submit" disabled={busy}>{busy ? '확인 중…' : '로그인'}</Button>
-        <a className="link small" href="#/ranking">순위 사이트 보기</a>
       </form>
     </div>
   );

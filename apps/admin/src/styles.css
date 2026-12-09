@@ -257,7 +257,7 @@ button.mg-cell:active { transform: scale(0.96); }
 .rank-item:not(:disabled):hover { box-shadow: var(--shadow-border-hover); }
 .rank-item:not(:disabled):active { transform: scale(0.96); }
 .rank-no { width: 28px; font-size: 20px; font-weight: 800; color: var(--sub); text-align: center; font-variant-numeric: tabular-nums; }
-.rank-no.top { color: var(--green); }
+.rank-no.podium { color: var(--green); }
 .rank-main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
 .rank-main strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rank-main .small { font-variant-numeric: tabular-nums; }

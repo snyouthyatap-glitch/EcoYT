@@ -55,7 +55,7 @@ export default function Ranking() {
           {data?.rows.map((r) => (
             <li key={r.id}>
               <button className="rank-item" disabled={!clickable} onClick={() => setParent({ id: r.id, label: r.label })}>
-                <span className={`rank-no${r.rank <= 3 ? ' top' : ''}`}>{r.rank}</span>
+                <span className={`rank-no${r.rank <= 3 ? ' podium' : ''}`}>{r.rank}</span>
                 <span className="rank-main"><strong>{r.label}</strong>
                   <span className="muted small">{kind === 'plogging' ? `${(r.items ?? 0).toLocaleString()}개 · ${r.activity_count}번` : `실천 ${r.practice_count}번`}</span></span>
                 <span className="rank-val">{kind === 'plogging' ? `${Number(r.weight_kg ?? 0).toFixed(2)}kg` : `${r.points}점`}</span>
