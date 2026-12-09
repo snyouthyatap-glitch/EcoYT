@@ -7,6 +7,7 @@ const naverClientId = process.env.NAVER_MAP_CLIENT_ID ?? '';
 const config: ExpoConfig = {
   name: '지구롭게',
   slug: 'jigurobge',
+  owner: 'reolarum',
   scheme: 'jigurobge',
   version: '0.1.0',
   orientation: 'portrait',
@@ -54,6 +55,7 @@ const config: ExpoConfig = {
   extra: {
     apiUrl: process.env.EXPO_PUBLIC_API_URL ?? '',
     hasNaverMap: naverClientId !== '',
+    eas: { projectId: '6a772688-7280-4aa8-893b-6d3e28af0378' },
   },
 };
 
