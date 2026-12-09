@@ -1,10 +1,11 @@
 // ADM-03 그룹 관리: 위쪽 요약 숫자 + 검색해서 찾은 그룹만 표로. 하위 그룹은 그룹을 열어서 관리
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import * as api from '../api/admin';
-import type { GroupSummary } from '../api/admin';
+import type { GroupImportResult, GroupImportRow, GroupSummary } from '../api/admin';
 import type { Group } from '../api/types';
 import { Badge, Button, Empty, ErrorText, Field, Modal, Stat } from '../components/ui';
 import { GROUP_TYPES, fmtN } from '../labels';
+import { downloadGroupTemplate, readGroupFile } from '../lib/groupExcel';
 
 type Search = { q: string; status: '' | 'active' | 'closed' };
 
@@ -15,6 +16,8 @@ export default function Groups() {
   const [groups, setGroups] = useState<Group[] | null>(null);
   const [openId, setOpenId] = useState<string | 'new' | null>(null);
   const [error, setError] = useState<unknown>(null);
+  const [importing, setImporting] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const loadSummary = useCallback(() => { api.groupSummary().then(setSummary).catch(setError); }, []);
   const loadGroups = useCallback(() => {
@@ -32,7 +35,11 @@ export default function Groups() {
     <div className="page">
       <div className="page-head">
         <h2>그룹</h2>
-        <Button kind="primary" onClick={() => setOpenId('new')}>그룹 등록</Button>
+        <div className="row">
+          <Button onClick={() => { setError(null); downloadGroupTemplate().catch(setError); }}>양식 다운로드</Button>
+          <Button onClick={() => setImporting(true)}>엑셀로 등록</Button>
+          <Button kind="primary" onClick={() => setOpenId('new')}>그룹 등록</Button>
+        </div>
       </div>
 
       <div className="stats">
@@ -50,6 +57,7 @@ export default function Groups() {
         <Button kind="primary" type="submit">검색</Button>
       </form>
       <ErrorText error={error} />
+      {notice && <div className="notice" onClick={() => setNotice(null)}>{notice}</div>}
 
       {!search && <Empty>그룹 이름을 넣고 검색해 주세요. 비워 두고 검색하면 모두 보여요.</Empty>}
       {search && groups?.length === 0 && <Empty>‘{search.q}’에 맞는 그룹이 없어요</Empty>}
@@ -73,6 +81,8 @@ export default function Groups() {
       )}
 
       {openId === 'new' && <GroupForm group={null} onClose={() => setOpenId(null)} onSaved={() => { setOpenId(null); refresh(); }} />}
+      {importing && <ImportDialog onClose={() => setImporting(false)}
+        onDone={(n) => { setImporting(false); setNotice(`새 그룹 ${fmtN(n)}개를 등록했어요`); refresh(); }} />}
       {open && <GroupDetail group={open} onClose={() => setOpenId(null)} onChanged={refresh} />}
     </div>
   );
@@ -168,6 +178,73 @@ function GroupForm({ group, onClose, onSaved }: { group: Group | null; onClose: 
       </select></Field>}
       {!group && <Field label="하위 그룹 (쉼표로)" hint="예: 4학년 1반, 4학년 2반. 없으면 비워 두세요"><input value={subs} onChange={(e) => setSubs(e.target.value)} /></Field>}
       <Field label="메모"><input value={memo} onChange={(e) => setMemo(e.target.value)} /></Field>
+    </Modal>
+  );
+}
+
+const RESULT_LABEL = { new: '새로 추가', exists: '이미 있음', invalid: '확인 필요' } as const;
+const RESULT_TONE = { new: 'green', exists: 'gray', invalid: 'red' } as const;
+
+// 엑셀로 등록: 파일 고르기 → 미리보기 → 새 그룹만 등록
+function ImportDialog({ onClose, onDone }: { onClose: () => void; onDone: (added: number) => void }) {
+  const [rows, setRows] = useState<GroupImportRow[] | null>(null);
+  const [preview, setPreview] = useState<GroupImportResult | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+
+  const pick = async (file: File | undefined) => {
+    if (!file) return;
+    setError(null); setPreview(null); setRows(null); setBusy(true);
+    try {
+      const read = await readGroupFile(file);
+      setRows(read);
+      setPreview(await api.importGroups(read, true));
+    } catch (e) { setError(e); } finally { setBusy(false); }
+  };
+  const save = async () => {
+    if (!rows) return;
+    setBusy(true); setError(null);
+    try { onDone((await api.importGroups(rows, false)).added); } catch (e) { setError(e); setBusy(false); }
+  };
+  const count = (k: keyof typeof RESULT_LABEL) => preview?.rows.filter((r) => r.result === k).length ?? 0;
+  const byRow = new Map(rows?.map((r) => [r.row, r]));
+
+  return (
+    <Modal wide title="엑셀로 그룹 등록" onClose={onClose}
+      footer={<><Button onClick={onClose}>취소</Button>
+        <Button kind="primary" disabled={busy || !count('new')} onClick={save}>{count('new') ? `새 그룹 ${fmtN(count('new'))}개 등록` : '등록'}</Button></>}>
+      <p className="muted small">양식 파일에 적은 뒤 올려 주세요. 이미 있는 이름은 건너뛰고, 새 그룹만 등록해요.</p>
+      <input type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" disabled={busy}
+        onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ''; }} aria-label="엑셀 파일" />
+      <ErrorText error={error} />
+      {busy && !preview && <p className="muted">읽는 중…</p>}
+      {preview && (
+        <>
+          <div className="row">
+            <Badge tone="green">새로 추가 {fmtN(count('new'))}</Badge>
+            <Badge tone="gray">이미 있음 {fmtN(count('exists'))}</Badge>
+            <Badge tone="red">확인 필요 {fmtN(count('invalid'))}</Badge>
+          </div>
+          <table className="table">
+            <thead><tr><th>줄</th><th className="left">그룹 이름</th><th>유형</th><th className="left">하위 그룹</th><th>결과</th></tr></thead>
+            <tbody>
+              {preview.rows.map((r) => {
+                const src = byRow.get(r.row);
+                return (
+                  <tr key={r.row} className={r.result === 'new' ? '' : 'dim'}>
+                    <td>{r.row}</td>
+                    <td className="left">{r.name || <span className="muted">(비어 있음)</span>}</td>
+                    <td>{src ? GROUP_TYPES[src.group_type] ?? (src.group_type || '-') : '-'}</td>
+                    <td className="left small">{src?.subgroups.join(', ') || '-'}</td>
+                    <td><Badge tone={RESULT_TONE[r.result]}>{RESULT_LABEL[r.result]}</Badge>
+                      {r.reason && <div className="muted small">{r.reason}</div>}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </>
+      )}
     </Modal>
   );
 }

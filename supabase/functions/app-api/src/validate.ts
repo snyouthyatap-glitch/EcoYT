@@ -132,7 +132,7 @@ export function activity(b: Obj, now: Date) {
   }
   if (!isInt(b.distance_m ?? 0, 0, 1_000_000)) throw invalid('거리를 확인해 주세요', 'distance_m');
   if (!isInt(b.gps_gap_count ?? 0, 0, 10_000)) throw invalid('잘못된 값이에요', 'gps_gap_count');
-  if (b.photo_guide_mode != null && b.photo_guide_mode !== 'bag' && b.photo_guide_mode !== 'scale') {
+  if (b.photo_guide_mode != null && (typeof b.photo_guide_mode !== 'string' || !/^[a-z0-9_]{1,40}$/.test(b.photo_guide_mode))) {
     throw invalid('잘못된 값이에요', 'photo_guide_mode');
   }
   return { client_activity_id, type, entry, photos: photoList, route: route as RoutePoint[] };

@@ -8,6 +8,8 @@ import { addDays, fmtDate, monthRange, todayKst } from '../labels';
 
 type View = 'month' | 'week' | 'day';
 
+const NAV: Record<View, [string, string]> = { month: ['지난달', '다음 달'], week: ['지난주', '다음 주'], day: ['전날', '다음 날'] };
+
 function rangeOf(view: View, anchor: string) {
   if (view === 'day') return { from: anchor, to: anchor };
   if (view === 'week') {
@@ -77,9 +79,9 @@ export default function Schedules() {
         </div>
       </div>
       <div className="filters">
-        <Button small onClick={() => move(-1)}>‹ 이전</Button>
+        <Button small onClick={() => move(-1)}>‹ {NAV[view][0]}</Button>
         <strong>{title}</strong>
-        <Button small onClick={() => move(1)}>다음 ›</Button>
+        <Button small onClick={() => move(1)}>{NAV[view][1]} ›</Button>
         <Button small onClick={() => setAnchor(today)}>오늘</Button>
         {!manage && <span className="muted small">센터가 등록한 일정이에요. 바꿀 일이 있으면 센터에 알려 주세요.</span>}
       </div>
@@ -173,7 +175,7 @@ function ScheduleForm({ value, groups, accounts, onClose, onSaved }: {
         <Field label="끝"><input type="time" value={s.end_time} onChange={(e) => set({ end_time: e.target.value })} /></Field>
       </div>
       <Field label="그룹"><select value={s.group_id} onChange={(e) => set({ group_id: e.target.value, subgroup_id: '' })}>
-        <option value="">고르기</option>{groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+        <option value="" disabled>그룹 선택 (필수)</option>{groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
       </select></Field>
       {subs.length > 0 && <Field label="하위 그룹"><select value={s.subgroup_id} onChange={(e) => set({ subgroup_id: e.target.value })}>
         <option value="">전체</option>{subs.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}

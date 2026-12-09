@@ -109,13 +109,13 @@ export default function Records() {
       <Tabs value={view} onChange={changeView} items={[['waiting', '승인 대기'], ['done', '승인 완료'], ['all', '전체']]} />
       <form className="filters" onSubmit={(e) => { e.preventDefault(); apply(); }}>
         {!instructor && (
-          <select value={draft.activity_type} onChange={(e) => set({ activity_type: e.target.value as Filter['activity_type'] })} aria-label="종류">
-            <option value="">모든 종류</option><option value="plogging">플로깅</option><option value="zero_recipe">제로 레시피</option>
+          <select value={draft.activity_type} onChange={(e) => set({ activity_type: e.target.value as Filter['activity_type'] })} aria-label="활동 종류">
+            <option value="">활동 종류</option><option value="plogging">플로깅</option><option value="zero_recipe">제로 레시피</option>
           </select>
         )}
         {!instructor && (
-          <select value={draft.entry} onChange={(e) => set({ entry: e.target.value as Filter['entry'] })} aria-label="입구">
-            <option value="">모든 입구</option><option value="group">그룹</option><option value="personal">개인</option><option value="manual">직접 입력</option>
+          <select value={draft.entry} onChange={(e) => set({ entry: e.target.value as Filter['entry'] })} aria-label="기록 유형">
+            <option value="">기록 유형</option><option value="group">그룹</option><option value="personal">개인</option><option value="manual">직접 입력</option>
           </select>
         )}
         <select value={draft.group_id} onChange={(e) => set({ group_id: e.target.value, subgroup_id: '' })} aria-label="그룹">
@@ -151,7 +151,7 @@ export default function Records() {
             <thead>
               <tr>
                 <th><input type="checkbox" checked={allChecked} onChange={toggleAll} aria-label="이 화면 전체 선택" /></th>
-                <th>사진</th><th>날짜</th>{!instructor && <th>입구</th>}<th>그룹 / 회원</th><th className="hide-sm">인원</th>
+                <th>사진</th><th>날짜</th>{!instructor && <th>기록 유형</th>}<th>그룹 / 회원</th><th className="hide-sm">인원</th>
                 <th className="hide-sm">거리</th><th>개수·무게 / 항목</th><th>상태</th><th className="hide-sm">의심</th><th></th>
               </tr>
             </thead>
@@ -269,7 +269,7 @@ function Detail({ id, center, onClose, onChanged }: { id: string; center: boolea
           <div>
             <dl className="kv">
               <dt>상태</dt><dd><Badge tone={statusTone[d.status]}>{STATUS[d.status]}</Badge>{d.reject_reason && <span className="muted"> · {d.reject_reason}</span>}</dd>
-              <dt>입구</dt><dd>{ENTRY[d.entry_type]}</dd>
+              <dt>기록 유형</dt><dd>{ENTRY[d.entry_type]}</dd>
               <dt>{d.entry_type === 'personal' ? '회원' : '그룹'}</dt>
               <dd>{d.entry_type === 'personal' ? `${d.nickname ?? ''} (${d.group?.name ?? '소속 없음'})` : `${d.group?.name ?? ''} ${d.subgroup?.name ?? ''}`}</dd>
               {d.entry_type !== 'personal' && <><dt>인원</dt><dd>남 {d.male} · 여 {d.female}</dd></>}

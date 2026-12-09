@@ -1,7 +1,7 @@
 // ADM-07 설정: 쓰레기 종류, 제로 레시피 항목, 이달의 미션, 사진 안내 방식
 import { useCallback, useEffect, useState } from 'react';
 import * as api from '../api/admin';
-import type { AdminConfig } from '../api/types';
+import type { AdminConfig, PhotoGuide } from '../api/types';
 import { Badge, Button, Card, ErrorText, Field, Modal } from '../components/ui';
 import { todayKst } from '../labels';
 
@@ -14,6 +14,7 @@ export default function Settings() {
   const [cat, setCat] = useState<Partial<Cat> | null>(null);
   const [zero, setZero] = useState<Partial<Zero> | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [photo, setPhoto] = useState<Partial<PhotoGuide> | null>(null);
 
   const load = useCallback(() => { api.getConfig().then(setCfg).catch(setError); }, []);
   useEffect(load, [load]);
@@ -89,14 +90,27 @@ export default function Settings() {
           {[thisMonth, nextMonth].map((m) => <MissionRow key={m} month={m} cfg={cfg} onSave={(x) => act(() => api.setMission(x), x.item_id ? '저장했어요' : '미션을 지웠어요')} />)}
           <p className="muted small">미션 항목을 실천하면 기본 점수에 보너스 점수가 더해져요.</p>
         </Card>
-        <Card title="사진 안내 방식">
-          <p className="muted small">플로깅을 끝낼 때 앱이 어떤 사진을 찍으라고 안내할지 정해요.</p>
+        <Card title="사진 안내 방식" actions={<Button small kind="primary" onClick={() => setPhoto({ is_active: true, box_text: null })}>추가</Button>}>
+          <p className="muted small">플로깅을 끝낼 때 앱이 어떤 사진을 찍으라고 안내할지 정해요. 하나를 골라 주세요.</p>
           <div className="radio-list">
-            {[['bag', '봉투 사진', '모은 쓰레기 봉투를 찍고 무게는 직접 입력'], ['scale', '저울 사진', '저울에 올린 봉투를 찍어 무게가 보이게']].map(([k, t, d]) => (
-              <label key={k} className={`radio${guide === k ? ' on' : ''}`}>
-                <input type="radio" name="guide" checked={guide === k} onChange={() => act(() => api.setSetting('photo.guide_mode', k))} />
-                <span><strong>{t}</strong><span className="muted small">{d}</span></span>
-              </label>
+            {cfg.photo_guides.map((g) => (
+              <div key={g.code} className={`radio${guide === g.code ? ' on' : ''}${g.is_active ? '' : ' off'}`}>
+                <label className="radio-main">
+                  <input type="radio" name="guide" disabled={!g.is_active} checked={guide === g.code}
+                    onChange={() => act(() => api.setSetting('photo.guide_mode', g.code), `'${g.name}'으로 바꿨어요`)} />
+                  <span><strong>{g.name}{!g.is_active && <Badge>쉬는 중</Badge>}</strong>
+                    {g.description && <span className="muted small">{g.description}</span>}
+                    <span className="muted small">앱 안내: “{g.camera_text}”{g.box_text ? ` · 사진 칸: “${g.box_text}”` : ''}</span></span>
+                </label>
+                <span className="radio-actions">
+                  <Button small onClick={() => setPhoto(g)}>수정</Button>
+                  <Button small kind="danger" disabled={guide === g.code} title={guide === g.code ? '지금 쓰는 방식은 지울 수 없어요' : undefined}
+                    onClick={() => {
+                      if (g.used) { setError(new Error(`'${g.name}'은 기록에 쓰인 방식이라 지울 수 없어요. 수정에서 '사용 중'을 끄면 앱에서 고를 수 없게 돼요.`)); return; }
+                      if (confirm(`'${g.name}'을 지울까요?`)) void act(() => api.deletePhotoGuide(g.code), '지웠어요');
+                    }}>지우기</Button>
+                </span>
+              </div>
             ))}
           </div>
         </Card>
@@ -118,6 +132,11 @@ export default function Settings() {
           if (z.id && valueChanged) await api.setZeroItemValue(r.id, Number(z.points), Number(z.carbon_kg));
         });
         setZero(null);
+      }} />}
+      {photo && <PhotoGuideForm value={photo} current={guide === photo.code} onClose={() => setPhoto(null)} onSave={async (g) => {
+        await act(() => api.upsertPhotoGuide({ code: g.code, name: g.name!.trim(), description: g.description ?? '', camera_text: g.camera_text!.trim(),
+          box_text: g.box_text?.trim() || null, is_active: g.is_active !== false }));
+        setPhoto(null);
       }} />}
     </div>
   );
@@ -173,6 +192,26 @@ function ZeroForm({ value, onClose, onSave }: { value: Partial<Zero>; onClose: (
       <Field label="사진 안내 문구"><input value={z.guide_text ?? ''} onChange={(e) => setZ({ ...z, guide_text: e.target.value })} placeholder="텀블러에 음료를 담은 모습을 찍어 주세요" /></Field>
       <Field label="하루 제한 (비우면 없음)"><input type="number" min={1} value={z.daily_limit ?? ''} onChange={(e) => setZ({ ...z, daily_limit: e.target.value ? Number(e.target.value) : null })} /></Field>
       <label className="check"><input type="checkbox" checked={z.is_active !== false} onChange={(e) => setZ({ ...z, is_active: e.target.checked })} />사용 중</label>
+    </Modal>
+  );
+}
+
+function PhotoGuideForm({ value, current, onClose, onSave }: { value: Partial<PhotoGuide>; current: boolean; onClose: () => void; onSave: (g: Partial<PhotoGuide>) => void }) {
+  const [g, setG] = useState(value);
+  const [box, setBox] = useState(!!value.box_text);
+  return (
+    <Modal title={value.code ? '사진 안내 방식 수정' : '사진 안내 방식 추가'} onClose={onClose}
+      footer={<><Button onClick={onClose}>취소</Button>
+        <Button kind="primary" disabled={!g.name?.trim() || !g.camera_text?.trim() || (box && !g.box_text?.trim())}
+          onClick={() => onSave({ ...g, box_text: box ? g.box_text : null })}>저장</Button></>}>
+      <Field label="이름"><input value={g.name ?? ''} onChange={(e) => setG({ ...g, name: e.target.value })} placeholder="저울 사진" /></Field>
+      <Field label="설명 (관리자 화면에만 보여요)"><input value={g.description ?? ''} onChange={(e) => setG({ ...g, description: e.target.value })} placeholder="저울에 올린 봉투를 찍어 무게가 보이게" /></Field>
+      <Field label="앱 촬영 화면 안내 문구"><input value={g.camera_text ?? ''} onChange={(e) => setG({ ...g, camera_text: e.target.value })} placeholder="봉투를 저울에 올리고, 저울 숫자가 보이게 찍어 주세요" /></Field>
+      <label className="check"><input type="checkbox" checked={box} onChange={(e) => setBox(e.target.checked)} />사진 가운데에 맞춤 칸 보여 주기 (예: 저울 숫자를 칸 안에)</label>
+      {box && <Field label="칸 안에 쓸 말"><input value={g.box_text ?? ''} onChange={(e) => setG({ ...g, box_text: e.target.value })} placeholder="저울 숫자를 이 칸에" /></Field>}
+      <label className="check"><input type="checkbox" disabled={current} checked={g.is_active !== false} onChange={(e) => setG({ ...g, is_active: e.target.checked })} />
+        사용 중{current && <span className="muted small">(지금 쓰는 방식이라 끌 수 없어요)</span>}</label>
+      <p className="muted small">바꾼 내용은 앱이 설정을 새로 받을 때부터 보여요.</p>
     </Modal>
   );
 }

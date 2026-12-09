@@ -52,5 +52,12 @@ export const setZeroItemValue = (item_id: string, points: number, carbon_kg: num
   rpc('admin_set_zero_item_value', { item_id, points, carbon_kg, effective_from });
 export const deleteCategory = (id: string) => rpc('admin_delete_category', { id });
 export const deleteZeroItem = (id: string) => rpc('admin_delete_zero_item', { id });
+export const upsertPhotoGuide = (g: { code?: string; name: string; description: string; camera_text: string; box_text: string | null; is_active: boolean }) =>
+  rpc<{ code: string }>('admin_upsert_photo_guide', g);
+export const deletePhotoGuide = (code: string) => rpc('admin_delete_photo_guide', { code });
+
+export type GroupImportRow = { row: number; name: string; group_type: string; subgroups: string[]; aliases: string[]; status: string; memo: string };
+export type GroupImportResult = { rows: { row: number; name: string; result: 'new' | 'exists' | 'invalid'; reason: string | null }[]; added: number };
+export const importGroups = (rows: GroupImportRow[], dry_run: boolean) => rpc<GroupImportResult>('admin_import_groups', { rows, dry_run });
 export const setMission = (m: { month: string; item_id: string | null; title?: string; bonus_points?: number }) => rpc('admin_set_mission', m);
 export const setSetting = (key: string, value: unknown) => rpc('admin_set_setting', { key, value });

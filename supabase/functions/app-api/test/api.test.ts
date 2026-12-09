@@ -67,6 +67,8 @@ describe('App API', { skip }, () => {
     assert.equal(r.status, 200);
     assert.equal(r.body.categories.length, 5);
     assert.equal(r.body.rules.photo_guide_mode, 'bag');
+    assert.equal(r.body.rules.photo_guide.code, 'bag');
+    assert.ok(r.body.rules.photo_guides.length >= 2);
     assert.equal(r.body.carbon.per_item[cat('can')], 0.13);
     assert.equal(r.body.consent.version, '2026-12');
     assert.ok(group().subgroups.length === 4);

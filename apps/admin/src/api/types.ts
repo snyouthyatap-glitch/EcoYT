@@ -46,6 +46,7 @@ export type Account = { id: string; name: string; email: string; template: strin
 export type AdminConfig = {
   categories: { id: string; code: string; name: string; sort_order: number; is_wide: boolean; is_active: boolean; carbon_kg_per_item: number; used: boolean }[];
   zero_items: { id: string; code: string; name: string; sort_order: number; is_active: boolean; guide_text: string; daily_limit: number | null; points: number; carbon_kg: number; used: boolean }[];
+  photo_guides: PhotoGuide[];
   missions: { month: string; item_id: string; item_name: string; title: string; bonus_points: number }[];
   settings: Record<string, unknown>;
 };
@@ -67,4 +68,9 @@ export type MonthRow = { month: number; activity_count: number; weight_kg: numbe
 export type Ranking = {
   totals: { items?: number; weight_kg?: number; carbon_kg: number; practice_count?: number };
   rows: { rank: number; id: string; label: string; weight_kg?: number; items?: number; activity_count?: number; points?: number; practice_count?: number }[];
+};
+
+export type PhotoGuide = {
+  code: string; name: string; description: string; camera_text: string; box_text: string | null;
+  is_active: boolean; sort_order: number; current: boolean; used: boolean;
 };
