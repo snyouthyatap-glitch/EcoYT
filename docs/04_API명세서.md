@@ -27,7 +27,7 @@
 | HTTP | code | 의미 / 앱 동작 |
 |---|---|---|
 | 400 | `VALIDATION_FAILED` | 잘못된 값. 재시도 안 함 |
-| 400 | `GUARDIAN_CONSENT_REQUIRED` | 만 14세 미만인데 보호자 동의 없음. 동의 화면으로 |
+| 403 | `GUARDIAN_CONSENT_PENDING` | 만 14세 미만인데 보호자 동의 전. 보호자 동의 화면으로 |
 | 401 | `MEMBER_REQUIRED` | 회원 토큰 없음·무효(탈퇴). 프로필 다시 만들기 |
 | 404 | `GROUP_NOT_FOUND` | 그룹·하위 그룹 없음. 설정 다시 받고 다시 고르게 |
 | 409 | `PHOTO_MISSING` | 사진 업로드 안 끝남. 사진부터 다시 |
@@ -74,7 +74,7 @@
 ### 2.2 `POST /v1/members` — 프로필 만들기 (P, 인증 없음)
 
 ```json
-{ "nickname": "초록발자국", "gender": "female", "age": 12, "group_id": "…", "consent_version": "2027-01", "guardian_consent": true }
+{ "nickname": "초록발자국", "gender": "female", "age": 12, "group_id": "…", "consent_version": "2027-01" }
 ```
 
 | 검증 | 기준 |
@@ -82,7 +82,7 @@
 | nickname | 2~10자, 한글·영문·숫자 |
 | gender | male / female |
 | age | 5~100 → 서버가 `birth_year = 올해 − age`로 저장 |
-| guardian_consent | age < 14이면 `true` 필수 (없으면 `400 GUARDIAN_CONSENT_REQUIRED`) |
+| guardian_consent | 받지 않음. age < 14이면 응답에 `guardian_required: true` → 앱이 §2.3.1 진행 |
 | group_id | 선택. 운영 중인 그룹 |
 
 응답 `201`
@@ -93,6 +93,14 @@
 
 - 토큰은 이때 한 번만 준다. 서버에는 해시만.
 - 실제 버전: 이 엔드포인트 대신 로그인 후 `PUT /v1/members/me`로 같은 필드를 저장.
+
+### 2.3.1 보호자 동의 (만 14세 미만)
+
+| 요청 | 인증 | 내용 |
+|---|---|---|
+| `POST /v1/members/me/guardian-request` | 회원 | P: `{}` → `{ "consent_url": "https://…/g/<token>", "expires_at": … }` (앱이 QR로 표시) / 1: `{ "guardian_name", "guardian_phone" }` → 서버가 링크 문자 발송, `202` |
+| `GET /v1/members/me` | 회원 | `guardian_consent_at`이 채워지면 앱이 다음 단계로 (5초마다 확인) |
+| 보호자 동의 페이지 `GET·POST /g/<token>` | 링크 토큰 | 동의 내용 표시 → 보호자가 동의 → `guardian_consent_at` 기록. 1: 보호자 폰에 확인 문자 |
 
 ### 2.3 `/v1/members/me` (회원)
 
