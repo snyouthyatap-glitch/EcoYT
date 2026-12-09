@@ -9,3 +9,6 @@ build/
 .DS_Store
 supabase/.temp/
 backups/
+
+# 시연용 예시 데이터는 생성기로 만든다 (supabase/seed/generate_demo.mjs)
+supabase/seed.sql
