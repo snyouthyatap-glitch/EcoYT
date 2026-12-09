@@ -1,8 +1,8 @@
 {
   "imports": {
-    "hono": "npm:hono@^4.7.0",
-    "hono/": "npm:hono@^4.7.0/",
-    "postgres": "npm:postgres@^3.4.5",
-    "aws4fetch": "npm:aws4fetch@^1.0.20"
+    "hono": "npm:hono@4.13.24",
+    "hono/cors": "npm:hono@4.13.24/cors",
+    "postgres": "npm:postgres@3.4.11",
+    "aws4fetch": "npm:aws4fetch@1.0.20"
   }
 }

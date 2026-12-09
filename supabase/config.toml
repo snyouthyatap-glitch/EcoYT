@@ -2,7 +2,7 @@
 project_id = "jigurobge"
 
 [db]
-major_version = 16
+major_version = 17
 
 [db.seed]
 # 시연용 예시 데이터: node supabase/seed/generate_demo.mjs YYYY-MM-DD > supabase/seed.sql 로 만든다
