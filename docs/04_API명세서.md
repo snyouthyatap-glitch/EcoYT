@@ -27,6 +27,7 @@
 | HTTP | code | 의미 / 앱 동작 |
 |---|---|---|
 | 400 | `VALIDATION_FAILED` | 잘못된 값. 재시도 안 함 |
+| 400 | `GUARDIAN_CONSENT_REQUIRED` | 만 14세 미만인데 보호자 동의 없음. 동의 화면으로 |
 | 401 | `MEMBER_REQUIRED` | 회원 토큰 없음·무효(탈퇴). 프로필 다시 만들기 |
 | 404 | `GROUP_NOT_FOUND` | 그룹·하위 그룹 없음. 설정 다시 받고 다시 고르게 |
 | 409 | `PHOTO_MISSING` | 사진 업로드 안 끝남. 사진부터 다시 |
@@ -73,7 +74,7 @@
 ### 2.2 `POST /v1/members` — 프로필 만들기 (P, 인증 없음)
 
 ```json
-{ "nickname": "초록발자국", "gender": "female", "age": 12, "group_id": "…", "consent_version": "2027-01" }
+{ "nickname": "초록발자국", "gender": "female", "age": 12, "group_id": "…", "consent_version": "2027-01", "guardian_consent": true }
 ```
 
 | 검증 | 기준 |
@@ -81,6 +82,7 @@
 | nickname | 2~10자, 한글·영문·숫자 |
 | gender | male / female |
 | age | 5~100 → 서버가 `birth_year = 올해 − age`로 저장 |
+| guardian_consent | age < 14이면 `true` 필수 (없으면 `400 GUARDIAN_CONSENT_REQUIRED`) |
 | group_id | 선택. 운영 중인 그룹 |
 
 응답 `201`
@@ -244,7 +246,7 @@
 
 | 함수 | 권한 | 인자 | 반환·설명 |
 |---|---|---|---|
-| `admin_list_activities` | instructor_approve 또는 final_approve | `activity_type`, `entry_types[]`, `status[]`, `from`, `to`, `group_ids[]`, `subgroup_ids[]`, `flagged_only`, `page`, `page_size`(20/40/80) | `{total, rows:[id, type, entry_type, date, started_at, group_name, subgroup_name, nickname, male, female, distance_m, items, weight_kg, item_name, points, photo_count, first_photo_path, flags, status, edited]}`. 강사는 담당 그룹으로 자동 제한 |
+| `admin_list_activities` | instructor_approve 또는 final_approve | `activity_type`, `entry_types[]`, `status[]`, `from`, `to`, `group_ids[]`, `subgroup_ids[]`, `flagged_only`, `page`, `page_size`(20/40/80) | `{total, rows:[id, type, entry_type, date, started_at, group_name, subgroup_name, nickname, male, female, distance_m, items, weight_kg, item_name, points, photo_count, first_photo_path, flags, status, edited]}`. 강사는 담당 그룹의 그룹 입구·직접 입력 기록으로 자동 제한 (개인 기록 안 보임) |
 | `admin_get_activity` | 같음 | `activity_id` | 상세: 종류별 원래/최종 개수, 원래/최종 무게, 사진, route, 승인 이력 |
 | `admin_photo_urls` | 같음 | `paths[]` | 만료 10분 링크 (Edge Function) |
 | `admin_instructor_approve` | instructor_approve | `activity_ids[]` | pending → instructor_approved. 범위 밖·다른 상태는 건너뛰고 건너뛴 수 반환 |
@@ -253,7 +255,7 @@
 | `admin_reject` | instructor_approve(pending만) / final_approve | `activity_ids[]`, `reason` 필수 | → rejected |
 | `admin_revert` | final_approve | `activity_id`, `reason` | approved·rejected → pending |
 | `admin_edit_activity` | instructor_approve(pending만) / final_approve | `activity_id`, `counts:[{category_id, final_count}]?`, `weight_kg?`, `zero_recipe_item_id?`, `and_approve` | 원래 값 보존. `and_approve=true`면 그 사람 단계의 승인까지 ([저장하고 승인]) |
-| `admin_create_manual_activity` | manual_create | `group_id`, `subgroup_id`, `date`, `start_time`, `end_time`, `male`, `female`, `counts[]`, `weight_kg`, `photo_paths[]?` | entry_type=manual. 처음 상태 [미결] |
+| `admin_create_manual_activity` | manual_create | `group_id`, `subgroup_id`, `date`, `start_time`, `end_time`, `male`, `female`, `counts[]`, `weight_kg`, `photo_paths[]?` | entry_type=manual. 강사가 입력하면 **instructor_approved**(센터 확인 중), final_approve 권한자가 입력하면 approved |
 
 ### 3.2 숫자 보기 (ADM-02)
 
