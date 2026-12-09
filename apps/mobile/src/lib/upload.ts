@@ -1,0 +1,61 @@
+// 업로드 대기열 (docs/02_시스템설계서.md §5.4). 같은 기록을 여러 번 보내도 서버는 한 번만 저장한다.
+import { ApiError, isMock, requestUploads, submitActivity } from './api/client';
+import { deletePoints, outboxAdd, outboxDue, outboxUpdate } from './db';
+
+export type OutboxBody = {
+  auth: boolean;
+  photos: { local_id: string; uri: string; taken_at: string; bytes: number }[];
+  payload: Record<string, unknown>; // POST /v1/activities 본문 (photos 제외)
+};
+
+const RETRY_MIN = [1, 5, 15, 60];
+let running = false;
+
+export function enqueue(activityId: string, body: OutboxBody): void {
+  outboxAdd(activityId, body);
+  void flush();
+}
+
+/** 앱을 열 때, 인터넷이 연결될 때, 기록을 끝냈을 때 부른다. */
+export async function flush(): Promise<void> {
+  if (running) return;
+  running = true;
+  try {
+    for (const row of outboxDue(Date.now())) {
+      const body = JSON.parse(row.body) as OutboxBody;
+      try {
+        outboxUpdate(row.activity_id, { status: 'sending' });
+        await send(row.activity_id, body);
+        outboxUpdate(row.activity_id, { status: 'done', last_error: null });
+        deletePoints(row.activity_id);
+      } catch (e) {
+        const permanent = e instanceof ApiError && e.status === 400;
+        const tries = row.tries + 1;
+        outboxUpdate(row.activity_id, {
+          status: permanent ? 'failed' : 'waiting',
+          tries,
+          next_try_at: Date.now() + RETRY_MIN[Math.min(tries - 1, RETRY_MIN.length - 1)] * 60000,
+          last_error: e instanceof Error ? e.message : String(e),
+        });
+      }
+    }
+  } finally {
+    running = false;
+  }
+}
+
+async function send(activityId: string, body: OutboxBody): Promise<void> {
+  if (isMock) { await new Promise((r) => setTimeout(r, 600)); return; }
+  let photos: { path: string; taken_at: string }[] = [];
+  if (body.photos.length) {
+    const slots = await requestUploads(activityId, body.photos.map((p) => ({ local_id: p.local_id, bytes: p.bytes })), body.auth);
+    for (const slot of slots.photos) {
+      const local = body.photos.find((p) => p.local_id === slot.local_id)!;
+      const file = await (await fetch(local.uri)).blob();
+      const res = await fetch(slot.upload_url, { method: slot.method, headers: slot.headers, body: file });
+      if (!res.ok) throw new Error('사진을 보내지 못했어요');
+      photos.push({ path: slot.path, taken_at: local.taken_at });
+    }
+  }
+  await submitActivity({ ...body.payload, photos }, body.auth);
+}
