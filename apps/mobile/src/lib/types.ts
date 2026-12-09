@@ -8,7 +8,9 @@ export type ZeroItem = {
   guide_text: string; example_photo_url: string | null; daily_limit: number | null;
 };
 export type Mission = { month: string; item_id: string; title: string; bonus_points: number };
-export type PhotoGuideMode = 'bag' | 'scale';
+/** 사진 안내 방식 코드. 관리자가 추가할 수 있어서 정해진 값이 아니다 (기본: bag, scale) */
+export type PhotoGuideMode = string;
+export type PhotoGuide = { code: string; name: string; camera_text: string; box_text: string | null };
 
 export type AppConfig = {
   config_version: string;
@@ -18,6 +20,9 @@ export type AppConfig = {
   rules: {
     photo_required_on_end: boolean;
     photo_guide_mode: PhotoGuideMode;
+    /** 지금 쓰는 방식의 안내 문구. 예전 서버는 보내지 않는다 */
+    photo_guide?: PhotoGuide | null;
+    photo_guides?: PhotoGuide[];
     max_per_gender: number;
     max_hours: number;
     weight_max_kg: number;

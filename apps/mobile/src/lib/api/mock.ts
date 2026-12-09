@@ -27,7 +27,13 @@ export const mockConfig: AppConfig = {
     ],
     mission: { month: '2026-12', item_id: 'z-transit', title: '12월은 대중교통 타기!', bonus_points: 5 },
   },
-  rules: { photo_required_on_end: true, photo_guide_mode: 'bag', max_per_gender: 30, max_hours: 6, weight_max_kg: 99.99 },
+  rules: { photo_required_on_end: true, photo_guide_mode: 'bag',
+    photo_guide: { code: 'bag', name: '봉투 사진', camera_text: '주운 쓰레기 봉투를 찍어 주세요', box_text: null },
+    photo_guides: [
+      { code: 'bag', name: '봉투 사진', camera_text: '주운 쓰레기 봉투를 찍어 주세요', box_text: null },
+      { code: 'scale', name: '저울 사진', camera_text: '봉투를 저울에 올리고, 저울 숫자가 보이게 찍어 주세요', box_text: '저울 숫자를 이 칸에' },
+    ],
+    max_per_gender: 30, max_hours: 6, weight_max_kg: 99.99 },
   carbon: {
     per_item: { 'c-cigarette': 0, 'c-can': 0.13, 'c-plastic': 0.018, 'c-vinyl': 0.0055, 'c-general': 0 },
     walk_per_km: 0,

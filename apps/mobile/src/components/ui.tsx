@@ -20,12 +20,12 @@ export function Screen({ children, scroll = true, footer }: { children: ReactNod
 type BtnProps = { title: string; onPress: () => void; kind?: 'primary' | 'secondary' | 'danger'; disabled?: boolean; style?: ViewStyle };
 export function Button({ title, onPress, kind = 'primary', disabled, style }: BtnProps) {
   const primary = kind === 'primary';
-  const fg = primary ? '#fff' : kind === 'danger' ? color.danger : color.text;
+  const fg = disabled ? color.disabledFg : primary ? '#fff' : kind === 'danger' ? color.danger : color.text;
   return (
     <Press accessibilityRole="button" accessibilityState={{ disabled: !!disabled }} disabled={disabled}
       ripple={primary ? 'rgba(255,255,255,0.18)' : 'rgba(0,0,0,0.08)'}
       onPress={() => { if (primary) tap(); onPress(); }}
-      style={[s.btn, primary ? s.btnPrimary : s.btnSecondary, disabled && { opacity: 0.4 }, style]}>
+      style={[s.btn, disabled ? s.btnDisabled : primary ? s.btnPrimary : s.btnSecondary, style]}>
       <Text style={[s.btnText, { color: fg }]} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.4}>{title}</Text>
     </Press>
   );
@@ -55,11 +55,11 @@ export function Stepper({ value, onChange, min = 0, max = 99, label }: { value: 
   return (
     <View style={s.stepper}>
       <Text style={s.stepLabel}>{label}</Text>
-      <Press accessibilityRole="button" accessibilityLabel={`${label} 줄이기`} disabled={value <= min} style={[s.stepBtn, value <= min && { opacity: 0.4 }]}
-        onPress={() => set(Math.max(min, value - 1))}><Text style={s.stepSign}>−</Text></Press>
+      <Press accessibilityRole="button" accessibilityLabel={`${label} 줄이기`} disabled={value <= min} style={[s.stepBtn, value <= min && s.stepBtnOff]}
+        onPress={() => set(Math.max(min, value - 1))}><Text style={[s.stepSign, value <= min && s.stepSignOff]}>−</Text></Press>
       <Text style={s.stepValue} accessibilityLiveRegion="polite">{value}명</Text>
-      <Press accessibilityRole="button" accessibilityLabel={`${label} 늘리기`} disabled={value >= max} style={[s.stepBtn, value >= max && { opacity: 0.4 }]}
-        onPress={() => set(Math.min(max, value + 1))}><Text style={s.stepSign}>+</Text></Press>
+      <Press accessibilityRole="button" accessibilityLabel={`${label} 늘리기`} disabled={value >= max} style={[s.stepBtn, value >= max && s.stepBtnOff]}
+        onPress={() => set(Math.min(max, value + 1))}><Text style={[s.stepSign, value >= max && s.stepSignOff]}>+</Text></Press>
     </View>
   );
 }
@@ -89,10 +89,11 @@ export function MenuRow({ title, sub, onPress, last }: { title: string; sub?: st
 export const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: color.bg },
   body: { padding: spacing.xl - spacing.xs, gap: spacing.lg },
-  footer: { paddingHorizontal: spacing.lg, paddingTop: spacing.sm, paddingBottom: spacing.lg, gap: spacing.sm, backgroundColor: color.bg },
+  footer: { paddingHorizontal: spacing.lg, paddingTop: spacing.sm, paddingBottom: spacing.xl, gap: spacing.sm, backgroundColor: color.bg },
   btn: { minHeight: 56, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.lg },
   btnPrimary: { backgroundColor: color.green, ...shadow.card },
   btnSecondary: { backgroundColor: color.card, ...shadow.card },
+  btnDisabled: { backgroundColor: color.disabledBg },
   btnText: { fontSize: 17, fontWeight: '700' },
   card: { backgroundColor: color.card, borderRadius: radius.lg, padding: spacing.lg, gap: spacing.md - 2, ...shadow.card },
   title: { fontSize: 22, fontWeight: '700', color: color.text, letterSpacing: -0.3 },
@@ -104,7 +105,9 @@ export const s = StyleSheet.create({
   stepper: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   stepLabel: { flex: 1, fontSize: 16, color: color.text },
   stepBtn: { width: 52, height: 52, borderRadius: 26, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', ...shadow.card },
+  stepBtnOff: { backgroundColor: color.disabledBg, elevation: 0, shadowOpacity: 0 },
   stepSign: { fontSize: 26, color: color.text },
+  stepSignOff: { color: color.disabledFg },
   stepValue: { width: 56, textAlign: 'center', fontSize: 20, fontWeight: '700', color: color.text, fontVariant: ['tabular-nums'] },
   chip: { minHeight: 44, paddingHorizontal: spacing.lg - 2, borderRadius: 22, backgroundColor: '#fff', justifyContent: 'center', ...shadow.card },
   chipOn: { backgroundColor: color.green },

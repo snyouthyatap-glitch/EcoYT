@@ -1,7 +1,7 @@
 // 앱 전체 상태. 외부 라이브러리 없이 useSyncExternalStore로 구독한다.
 import { useSyncExternalStore } from 'react';
 import { kvGet, kvSet } from './db';
-import type { AppConfig, Member, PhotoGuideMode, RoutePoint } from './types';
+import type { AppConfig, Member, PhotoGuide, PhotoGuideMode, RoutePoint } from './types';
 
 export type GroupEntry = {
   type: 'group'; group_id: string; group_name: string;
@@ -65,6 +65,21 @@ function subscribe(l: () => void) { listeners.add(l); return () => { listeners.d
 
 export function useStore<T>(select: (s: State) => T): T {
   return useSyncExternalStore(subscribe, () => select(state));
+}
+
+// 기록할 때 쓴 방식의 안내 문구를 찾는다. 서버가 목록을 안 주면(예전 서버) 기본 두 방식으로
+const FALLBACK_GUIDES: PhotoGuide[] = [
+  { code: 'bag', name: '봉투 사진', camera_text: '주운 쓰레기 봉투를 찍어 주세요', box_text: null },
+  { code: 'scale', name: '저울 사진', camera_text: '봉투를 저울에 올리고, 저울 숫자가 보이게 찍어 주세요', box_text: '저울 숫자를 이 칸에' },
+];
+export function photoGuides(config: AppConfig | null): PhotoGuide[] {
+  const list = config?.rules.photo_guides;
+  return list && list.length ? list : FALLBACK_GUIDES;
+}
+export function findGuide(config: AppConfig | null, code: PhotoGuideMode): PhotoGuide {
+  const cur = config?.rules.photo_guide;
+  if (cur && cur.code === code) return cur;
+  return photoGuides(config).find((g) => g.code === code) ?? cur ?? FALLBACK_GUIDES[0];
 }
 
 export function guideMode(): PhotoGuideMode {

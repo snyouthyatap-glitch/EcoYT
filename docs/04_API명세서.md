@@ -58,7 +58,9 @@
                  "guide_text": "버스나 지하철에 탄 발을 찍어 주세요", "example_photo_url": "https://…", "daily_limit": null } ],
     "mission": { "month": "2027-05", "item_id": "…", "title": "5월은 대중교통 타기!", "bonus_points": 5 }
   },
-  "rules": { "photo_required_on_end": true, "photo_guide_mode": "bag", "max_per_gender": 30, "max_hours": 6, "weight_max_kg": 99.99 },
+  "rules": { "photo_required_on_end": true, "photo_guide_mode": "bag",
+    "photo_guide": { "code": "bag", "name": "봉투 사진", "camera_text": "주운 쓰레기 봉투를 찍어 주세요", "box_text": null },
+    "photo_guides": [ /* 사용 중인 방식 전체, 같은 모양 */ ], "max_per_gender": 30, "max_hours": 6, "weight_max_kg": 99.99 },
   "carbon": { "per_item": { "<category_id>": 0.13 }, "walk_per_km": 0, "zero_recipe": { "<item_id>": 0.0 } },
   "comparison": [ { "unit_kg": 0.02, "text": "페트병 {n}개" } ],
   "card_template": null,
@@ -314,8 +316,7 @@
 |---|---|
 | `admin_list_groups` | `status`, `q` |
 | `admin_upsert_group` | `id?`, `name`, `aliases[]`, `group_type`, `status`, `memo`, `subgroups:[{id?, name, sort_order}]` (새 그룹일 때 함께) |
-| `admin_preview_group_import` | `rows:[{name, aliases, group_type, subgroups, memo}]` → 줄마다 new / exists / error(사유) |
-| `admin_import_groups` | 같은 rows → new 줄만 등록, 결과 수 |
+| `admin_import_groups` | `rows:[{row, name, group_type, subgroups[], aliases[], status, memo}]`, `dry_run` → 줄마다 `new` / `exists` / `invalid`(사유). `dry_run=false`면 new 줄만 등록하고 `added` 반환. 이미 있는 그룹은 바꾸지 않음. 500줄까지 |
 | `admin_add_subgroups` | `group_id`, `names[]` |
 | `admin_remove_subgroup` | `subgroup_id` → 기록 있으면 숨김, 없으면 삭제. 반환 `hidden` / `deleted` |
 | `admin_restore_subgroup` | `subgroup_id` |
@@ -347,7 +348,9 @@
 | `admin_list_zero_items` / `admin_upsert_zero_item` | `id?`, `code`, `name`, `sort_order`, `is_active`, `guide_text`, `example_photo_path`, `daily_limit` |
 | `admin_set_zero_item_value` | `item_id`, `points`, `carbon_kg`, `effective_from` |
 | `admin_list_missions` / `admin_set_mission` | `month`, `item_id`, `title`, `bonus_points` |
-| `admin_get_settings` / `admin_set_setting` | `key`, `value`, `effective_from` |
+| `admin_get_settings` / `admin_set_setting` | `key`, `value`, `effective_from` (`photo.guide_mode`는 사용 중인 사진 안내 방식 코드만) |
+| `admin_upsert_photo_guide` | `code?`(없으면 새로), `name`, `description`, `camera_text`(앱 촬영 화면 문구), `box_text?`(사진 가운데 칸, 비우면 없음), `is_active`. 지금 쓰는 방식은 끌 수 없음 |
+| `admin_delete_photo_guide` | `code`. 지금 쓰는 방식이나 기록에 쓰인 방식은 `IN_USE` |
 | `admin_upsert_card_template` | (실제 1차) `activity_type`, `name`, `background_path`, `layout`, `is_active` |
 
 ### 3.8 계정·권한 (ADM-08) — `accounts.manage`

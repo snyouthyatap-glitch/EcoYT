@@ -6,13 +6,14 @@ import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button, Card, Chip, Sub } from '../components/ui';
 import { isMock } from '../lib/api/client';
-import { setState, useStore } from '../lib/store';
+import { photoGuides, setState, useStore } from '../lib/store';
 import { color, spacing } from '../lib/theme';
 
 export default function Home() {
   const session = useStore((s) => s.session);
   const member = useStore((s) => s.member);
   const demoMode = useStore((s) => s.demoGuideMode);
+  const config = useStore((s) => s.config);
   const [taps, setTaps] = useState(0);
 
   // 기록 중에 앱이 꺼졌다면 이어서 진행
@@ -37,8 +38,10 @@ export default function Home() {
           <Text style={st.demoTitle}>시연 메뉴</Text>
           <Sub>끝낼 때 사진 안내 방식</Sub>
           <View style={st.row}>
-            <Chip title="봉투 사진" selected={(demoMode ?? 'bag') === 'bag'} onPress={() => setState({ demoGuideMode: 'bag' })} />
-            <Chip title="저울 사진" selected={demoMode === 'scale'} onPress={() => setState({ demoGuideMode: 'scale' })} />
+            {photoGuides(config).map((g) => (
+              <Chip key={g.code} title={g.name} selected={(demoMode ?? config?.rules.photo_guide_mode ?? 'bag') === g.code}
+                onPress={() => setState({ demoGuideMode: g.code })} />
+            ))}
           </View>
           <Sub>{isMock ? '서버 없이 동작하는 모의 모드예요' : '서버에 연결돼 있어요'}</Sub>
         </Card>

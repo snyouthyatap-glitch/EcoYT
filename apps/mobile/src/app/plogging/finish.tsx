@@ -6,14 +6,9 @@ import { CameraCapture } from '../../components/CameraCapture';
 import { Button, Card, Label, Screen, Sub } from '../../components/ui';
 import { loadPoints } from '../../lib/db';
 import { downsample, gapCount, totalDistance } from '../../lib/location/filter';
-import { getState, setState, updateSession, useStore } from '../../lib/store';
+import { findGuide, getState, setState, updateSession, useStore } from '../../lib/store';
 import { color, radius } from '../../lib/theme';
 import { enqueue } from '../../lib/upload';
-
-const GUIDE = {
-  bag: '주운 쓰레기 봉투를 찍어 주세요',
-  scale: '봉투를 저울에 올리고, 저울 숫자가 보이게 찍어 주세요',
-} as const;
 
 export default function Finish() {
   const session = useStore((s) => s.session);
@@ -22,7 +17,7 @@ export default function Finish() {
   const [camera, setCamera] = useState(false);
   if (!session || !config) return null;
 
-  const mode = session.photo_guide_mode;
+  const guide = findGuide(config, session.photo_guide_mode);
   const needPhoto = session.photos.length === 0;
   const w = Number(weight);
   const weightOk = /^\d{1,2}(\.\d{1,2})?$/.test(weight) && w >= 0.01 && w <= config.rules.weight_max_kg;
@@ -30,9 +25,9 @@ export default function Finish() {
   if (camera || (needPhoto && config.rules.photo_required_on_end)) {
     return (
       <View style={{ flex: 1 }}>
-        <CameraCapture hint={GUIDE[mode]} onCancel={session.photos.length ? () => setCamera(false) : undefined}
+        <CameraCapture hint={guide.camera_text} onCancel={session.photos.length ? () => setCamera(false) : undefined}
           onShot={(shot) => { updateSession((s) => ({ ...s, photos: [...s.photos, { uri: shot.uri, taken_at: shot.taken_at }] })); setCamera(false); }} />
-        {mode === 'scale' ? <View pointerEvents="none" style={st.scaleGuide}><Text style={st.scaleText}>저울 숫자를 이 칸에</Text></View> : null}
+        {guide.box_text ? <View pointerEvents="none" style={st.scaleGuide}><Text style={st.scaleText}>{guide.box_text}</Text></View> : null}
       </View>
     );
   }

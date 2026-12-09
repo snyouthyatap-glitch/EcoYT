@@ -7,7 +7,8 @@ import type { Group } from '../lib/types';
 
 export function GroupPicker({ groups, value, onChange }: { groups: Group[]; value: Group | null; onChange: (g: Group | null) => void }) {
   const [q, setQ] = useState('');
-  const found = useMemo(() => searchGroups(groups, q).slice(0, 8), [groups, q]);
+  const query = q.trim();
+  const found = useMemo(() => (query ? searchGroups(groups, query).slice(0, 8) : []), [groups, query]);
 
   if (value) {
     return (
@@ -19,14 +20,15 @@ export function GroupPicker({ groups, value, onChange }: { groups: Group[]; valu
   }
   return (
     <View style={{ gap: 6 }}>
-      <TextInput value={q} onChangeText={setQ} placeholder="그룹 이름 (예: 야탑초, ㅇㅌㅊ)" style={st.input} placeholderTextColor={color.sub} />
+      <TextInput value={q} onChangeText={setQ} placeholder="그룹 이름을 검색하세요 (예: 야탑초, ㅇㅌㅊ)" style={st.input}
+        returnKeyType="search" autoCorrect={false} accessibilityLabel="그룹 검색" placeholderTextColor={color.sub} />
       {found.map((g) => (
         <Pressable key={g.id} style={st.item} onPress={() => onChange(g)}>
           <Text style={st.itemText}>{g.name}</Text>
           {g.aliases.length ? <Text style={st.alias}>{g.aliases.join(', ')}</Text> : null}
         </Pressable>
       ))}
-      {found.length === 0 ? <Text style={st.alias}>찾는 그룹이 없어요. 선생님께 그룹 이름을 확인해 주세요.</Text> : null}
+      {query && found.length === 0 ? <Text style={st.alias}>찾는 그룹이 없어요. 선생님께 그룹 이름을 확인해 주세요.</Text> : null}
     </View>
   );
 }

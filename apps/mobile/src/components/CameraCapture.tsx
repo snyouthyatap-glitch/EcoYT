@@ -3,6 +3,7 @@ import { CameraView, useCameraPermissions } from 'expo-camera';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { color } from '../lib/theme';
 import { Button } from './ui';
 
@@ -12,6 +13,7 @@ export function CameraCapture({ hint, onShot, onCancel }: { hint: string; onShot
   const [perm, requestPerm] = useCameraPermissions();
   const cam = useRef<CameraView>(null);
   const [busy, setBusy] = useState(false);
+  const insets = useSafeAreaInsets();
 
   if (!perm) return <View style={st.fill} />;
   if (!perm.granted) {
@@ -46,7 +48,7 @@ export function CameraCapture({ hint, onShot, onCancel }: { hint: string; onShot
     <View style={st.fill}>
       <CameraView ref={cam} style={st.fill} facing="back" />
       <View style={st.hint}><Text style={st.hintText}>{hint}</Text></View>
-      <View style={st.bar}>
+      <View style={[st.bar, { bottom: insets.bottom + 32 }]}>
         {onCancel ? <Pressable onPress={onCancel} style={st.side}><Text style={st.sideText}>취소</Text></Pressable> : <View style={st.side} />}
         <Pressable accessibilityLabel="사진 찍기" onPress={shoot} style={st.shutter}>
           {busy ? <ActivityIndicator color={color.green} /> : <View style={st.shutterIn} />}

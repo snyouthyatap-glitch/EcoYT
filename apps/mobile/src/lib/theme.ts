@@ -18,6 +18,8 @@ export const color = {
   infoFg: '#24427A',
   danger: '#B3261E',
   dangerBg: '#F6E1DF',
+  disabledBg: '#E4E9E5',
+  disabledFg: '#98A39C',
 } as const;
 
 export const radius = { sm: 8, md: 12, lg: 16, xl: 20 } as const;

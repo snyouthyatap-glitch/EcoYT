@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import { shareAsync } from 'expo-sharing';
 import { type ComponentRef, useEffect, useRef, useState } from 'react';
 import { Alert, Image, Modal, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { captureRef } from 'react-native-view-shot';
 import { TrailMap } from '../../components/TrailMap';
 import { Button, Screen } from '../../components/ui';
@@ -18,6 +19,7 @@ export default function Result() {
   const member = useStore((s) => s.member);
   const card = useRef<ComponentRef<typeof View>>(null);
   const [saved, setSaved] = useState<string | null>(null);
+  const insets = useSafeAreaInsets();
   const [sent, setSent] = useState(false);
 
   useEffect(() => {
@@ -65,8 +67,8 @@ export default function Result() {
         {compare ? <Text style={st.compare}>{compare} 지구를 지켰어요</Text> : null}
       </View>
       <Text style={st.status}>{sent ? '센터로 보냈어요' : '인터넷이 연결되면 자동으로 보낼게요'}</Text>
-      <Modal visible={saved !== null} animationType="slide" onRequestClose={() => setSaved(null)}>
-        <View style={st.modal}>
+      <Modal visible={saved !== null} animationType="slide" statusBarTranslucent navigationBarTranslucent onRequestClose={() => setSaved(null)}>
+        <View style={[st.modal, { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24 }]}>
           <Text style={st.modalTitle}>사진첩에 저장했어요</Text>
           {saved ? <Image source={{ uri: saved }} style={st.preview} resizeMode="contain" /> : null}
           <Button title="공유하기" onPress={() => saved && shareAsync(saved)} />
@@ -99,7 +101,7 @@ const st = StyleSheet.create({
   cats: { fontSize: 14, color: color.text },
   compare: { fontSize: 16, fontWeight: '700', color: color.green, lineHeight: 22 },
   status: { fontSize: 13, color: color.sub, textAlign: 'center' },
-  modal: { flex: 1, padding: 20, paddingTop: 48, gap: 12, backgroundColor: color.bg },
+  modal: { flex: 1, paddingHorizontal: 20, gap: 12, backgroundColor: color.bg },
   modalTitle: { fontSize: 20, fontWeight: '700', color: color.text },
   preview: { flex: 1, borderRadius: radius.md },
 });
