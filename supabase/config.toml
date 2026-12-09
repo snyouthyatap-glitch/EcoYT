@@ -1,0 +1,15 @@
+# Supabase CLI 설정 (필요한 부분만). project_id는 `supabase link` 때 정해진다.
+project_id = "jigurobge"
+
+[db]
+major_version = 16
+
+[db.seed]
+# 시연용 예시 데이터: node supabase/seed/generate_demo.mjs YYYY-MM-DD > supabase/seed.sql 로 만든다
+enabled = true
+sql_paths = ["./seed.sql"]
+
+# App API는 회원 토큰(Authorization: Member …)을 직접 확인하므로 Supabase JWT 확인을 끈다
+[functions.app-api]
+verify_jwt = false
+import_map = "./functions/app-api/deno.json"

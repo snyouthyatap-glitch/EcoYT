@@ -1,0 +1,21 @@
+{
+  "name": "jigurobge-app-api",
+  "private": true,
+  "type": "module",
+  "description": "지구롭게 App API (docs/04_API명세서.md §2). Supabase Edge Function(Deno)과 Node 둘 다에서 돈다.",
+  "scripts": {
+    "start": "node --experimental-strip-types src/node.ts",
+    "test": "node --experimental-strip-types --test test/*.test.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@hono/node-server": "^1.14.0",
+    "aws4fetch": "^1.0.20",
+    "hono": "^4.7.0",
+    "postgres": "^3.4.5"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.8.0"
+  }
+}
