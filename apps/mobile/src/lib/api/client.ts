@@ -1,6 +1,7 @@
 // App API 클라이언트 (docs/04_API명세서.md §2). 서버 주소는 이 파일 한 곳에서만 쓴다.
 // EXPO_PUBLIC_API_URL이 없으면 서버 없이 시연 가능한 모의 모드로 동작한다.
 import Constants from 'expo-constants';
+import { randomUUID } from 'expo-crypto';
 import * as SecureStore from 'expo-secure-store';
 import type { AppConfig, Member } from '../types';
 import { mockConfig } from './mock';
@@ -10,6 +11,16 @@ const API_URL: string = (Constants.expoConfig?.extra?.apiUrl as string) || '';
 export const isMock = API_URL === '';
 const APP_VERSION = Constants.expoConfig?.version ?? '0.0.0';
 const TOKEN_KEY = 'member_token';
+const DEVICE_KEY = 'device_id';
+
+// 폰마다 무작위 ID (요청 제한용, 개인 식별 안 함)
+let deviceId: string | null = null;
+async function getDeviceId() {
+  if (deviceId) return deviceId;
+  deviceId = await SecureStore.getItemAsync(DEVICE_KEY);
+  if (!deviceId) { deviceId = randomUUID(); await SecureStore.setItemAsync(DEVICE_KEY, deviceId); }
+  return deviceId;
+}
 
 export class ApiError extends Error {
   constructor(public status: number, public code: string, message: string) { super(message); }
@@ -20,6 +31,7 @@ async function request<T>(path: string, init: RequestInit & { auth?: boolean } =
     'Content-Type': 'application/json',
     'X-App-Version': APP_VERSION,
     'X-Platform': 'android',
+    'X-Device-Id': await getDeviceId(),
   };
   if (init.auth) {
     const token = await SecureStore.getItemAsync(TOKEN_KEY);
@@ -60,6 +72,10 @@ export async function createMember(input: NewMember, consentVersion: string): Pr
 
 export async function getMe(): Promise<Member> {
   return request<Member>('/v1/members/me', { auth: true });
+}
+
+export async function requestGuardianLink(): Promise<{ consent_url: string; expires_at: string }> {
+  return request('/v1/members/me/guardian-request', { method: 'POST', auth: true, body: '{}' });
 }
 
 export async function deleteMe(): Promise<void> {

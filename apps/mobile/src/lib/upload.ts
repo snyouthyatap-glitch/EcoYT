@@ -29,7 +29,8 @@ export async function flush(): Promise<void> {
         outboxUpdate(row.activity_id, { status: 'done', last_error: null });
         deletePoints(row.activity_id);
       } catch (e) {
-        const permanent = e instanceof ApiError && e.status === 400;
+        // 잘못된 값·없는 그룹은 다시 보내도 안 된다. 나머지(사진 미완료, 보호자 동의 대기, 서버 오류)는 다시 시도
+        const permanent = e instanceof ApiError && (e.status === 400 || e.status === 404);
         const tries = row.tries + 1;
         outboxUpdate(row.activity_id, {
           status: permanent ? 'failed' : 'waiting',
