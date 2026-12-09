@@ -200,6 +200,11 @@ describe('App API', { skip }, () => {
     assert.equal(recs.body.items[0].status, 'pending');
     assert.equal(recs.body.totals.zero_recipe.count, 0); // 승인 전이라 합계에 없음
 
+    const dash = await call('GET', '/v1/members/me/dashboard', { token });
+    assert.equal(dash.status, 200, JSON.stringify(dash.body));
+    assert.equal(dash.body.zero_recipe.count, 1); // 이번 달 숫자는 확인 중도 센다
+    assert.equal(dash.body.status.pending, 1);
+
     const moved = await call('PATCH', '/v1/members/me', { token, body: { group_id: null, nickname: '바뀐닉네임' } });
     assert.equal(moved.body.group, null);
     assert.equal(moved.body.nickname, '바뀐닉네임');

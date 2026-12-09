@@ -33,7 +33,7 @@ export function GroupPicker({ groups, value, onChange }: { groups: Group[]; valu
 
 const st = StyleSheet.create({
   input: { minHeight: 52, borderWidth: 1, borderColor: color.line, borderRadius: radius.md, backgroundColor: '#fff', paddingHorizontal: 14, fontSize: 17, color: color.text },
-  item: { minHeight: 52, borderRadius: radius.md, backgroundColor: '#fff', paddingHorizontal: 14, justifyContent: 'center', borderWidth: 1, borderColor: color.lineSoft },
+  item: { minHeight: 52, borderRadius: radius.md, backgroundColor: '#fff', paddingHorizontal: 14, justifyContent: 'center', elevation: 1, shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 4, shadowOffset: { width: 0, height: 1 } },
   itemText: { fontSize: 17, color: color.text },
   alias: { fontSize: 13, color: color.sub },
   picked: { minHeight: 56, borderRadius: radius.md, backgroundColor: color.greenSoft, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },

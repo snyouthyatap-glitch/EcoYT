@@ -3,7 +3,8 @@ import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Card, Chip, Screen, Sub } from '../components/ui';
 import { getRanking, type Ranking, type RankingKind, type RankingPeriod, type RankingScope } from '../lib/api/client';
-import { color, radius } from '../lib/theme';
+import { color, radius, shadow } from '../lib/theme';
+import { select } from '../lib/haptics';
 
 export default function RankingScreen() {
   const [kind, setKind] = useState<RankingKind>('plogging');
@@ -22,8 +23,8 @@ export default function RankingScreen() {
     <Screen>
       <View style={st.tabs}>
         {(['plogging', 'zero_recipe'] as const).map((k) => (
-          <Pressable key={k} onPress={() => { setKind(k); setParent(null); }} style={[st.tab, kind === k && st.tabOn]}>
-            <Text style={[st.tabText, kind === k && { color: '#fff' }]}>{k === 'plogging' ? '플로깅' : '제로 레시피'}</Text>
+          <Pressable key={k} accessibilityRole="tab" accessibilityState={{ selected: kind === k }} onPress={() => { if (kind !== k) select(); setKind(k); setParent(null); }} style={[st.tab, kind === k && st.tabOn]}>
+            <Text style={[st.tabText, kind === k && { color: color.green }]}>{k === 'plogging' ? '플로깅' : '제로 레시피'}</Text>
           </Pressable>
         ))}
       </View>
@@ -44,7 +45,7 @@ export default function RankingScreen() {
           <Chip title="개인" selected={scope === 'member'} onPress={() => setScope('member')} />
         </View>
       ) : (
-        <Pressable onPress={() => setParent(null)}><Text style={st.back}>‹ 그룹 순위로 · {parent.label} 반·팀 순위</Text></Pressable>
+        <Pressable hitSlop={8} accessibilityRole="button" onPress={() => setParent(null)}><Text style={st.back}>‹ 그룹 순위로 · {parent.label} 반·팀 순위</Text></Pressable>
       )}
       {data?.rows.map((r) => (
         <Pressable key={r.id} disabled={scope !== 'group' || !!parent || kind !== 'plogging'}
@@ -65,16 +66,16 @@ export default function RankingScreen() {
 }
 
 const st = StyleSheet.create({
-  tabs: { flexDirection: 'row', backgroundColor: '#fff', borderRadius: radius.md, padding: 4, borderWidth: 1, borderColor: color.line },
+  tabs: { flexDirection: 'row', backgroundColor: '#E6EBE6', borderRadius: radius.md, padding: 4 },
   tab: { flex: 1, minHeight: 44, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' },
-  tabOn: { backgroundColor: color.green },
+  tabOn: { backgroundColor: color.card, ...shadow.card },
   tabText: { fontSize: 16, fontWeight: '700', color: color.text },
   totalTitle: { color: '#D7EBDD', fontSize: 13 },
-  total: { color: '#fff', fontSize: 18, fontWeight: '800' },
+  total: { color: '#fff', fontSize: 18, fontWeight: '800', fontVariant: ['tabular-nums'] },
   row: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
   back: { fontSize: 15, color: color.green, fontWeight: '700', paddingVertical: 8 },
   item: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  rank: { width: 28, fontSize: 20, fontWeight: '800', color: color.sub, textAlign: 'center' },
+  rank: { width: 28, fontSize: 20, fontWeight: '800', color: color.sub, textAlign: 'center', fontVariant: ['tabular-nums'] },
   label: { fontSize: 16, fontWeight: '700', color: color.text },
-  value: { fontSize: 17, fontWeight: '800', color: color.text },
+  value: { fontSize: 17, fontWeight: '800', color: color.text, fontVariant: ['tabular-nums'] },
 });

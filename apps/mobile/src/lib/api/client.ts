@@ -5,7 +5,7 @@ import { randomUUID } from 'expo-crypto';
 import * as SecureStore from 'expo-secure-store';
 import type { AppConfig, Member } from '../types';
 import { mockConfig } from './mock';
-import { mockGroupRecords, mockMyRecords, mockRanking } from './mockStats';
+import { mockDashboard, mockGroupRecords, mockMyRecords, mockRanking } from './mockStats';
 
 const API_URL: string = (Constants.expoConfig?.extra?.apiUrl as string) || '';
 export const isMock = API_URL === '';
@@ -105,6 +105,11 @@ export type RankingScope = 'group' | 'subgroup' | 'member';
 export type RankingPeriod = 'month' | 'year' | 'all';
 export type Ranking = ReturnType<typeof mockRanking>;
 
+export type Dashboard = typeof mockDashboard;
+export async function getDashboard(): Promise<Dashboard> {
+  if (isMock) return mockDashboard;
+  return request<Dashboard>('/v1/members/me/dashboard', { auth: true });
+}
 export async function getMyRecords(): Promise<MyRecords> {
   if (isMock) return mockMyRecords;
   return request<MyRecords>('/v1/members/me/records', { auth: true });

@@ -1,14 +1,17 @@
-// 공용 화면 부품. 버튼은 최소 48dp, 글자는 초등학생도 읽기 쉽게.
+// 공용 화면 부품. 버튼은 최소 48dp, 글자는 초등학생도 읽기 쉽게. 면은 선 대신 그림자.
 import type { ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View, type ViewStyle } from 'react-native';
+import { ScrollView, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { color, radius } from '../lib/theme';
+import { select, tap } from '../lib/haptics';
+import { color, radius, shadow, spacing } from '../lib/theme';
+import { Press } from './Press';
 
 export function Screen({ children, scroll = true, footer }: { children: ReactNode; scroll?: boolean; footer?: ReactNode }) {
   return (
     <SafeAreaView style={s.screen} edges={['bottom']}>
-      {scroll ? <ScrollView contentContainerStyle={s.body} keyboardShouldPersistTaps="handled">{children}</ScrollView>
-        : <View style={[s.body, { flex: 1 }]}>{children}</View>}
+      {scroll ? (
+        <ScrollView contentContainerStyle={s.body} keyboardShouldPersistTaps="handled" contentInsetAdjustmentBehavior="automatic">{children}</ScrollView>
+      ) : <View style={[s.body, { flex: 1 }]}>{children}</View>}
       {footer ? <View style={s.footer}>{footer}</View> : null}
     </SafeAreaView>
   );
@@ -16,14 +19,15 @@ export function Screen({ children, scroll = true, footer }: { children: ReactNod
 
 type BtnProps = { title: string; onPress: () => void; kind?: 'primary' | 'secondary' | 'danger'; disabled?: boolean; style?: ViewStyle };
 export function Button({ title, onPress, kind = 'primary', disabled, style }: BtnProps) {
-  const bg = kind === 'primary' ? color.green : color.card;
-  const fg = kind === 'primary' ? '#fff' : kind === 'danger' ? color.danger : color.text;
+  const primary = kind === 'primary';
+  const fg = primary ? '#fff' : kind === 'danger' ? color.danger : color.text;
   return (
-    <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress}
-      style={({ pressed }) => [s.btn, { backgroundColor: bg, opacity: disabled ? 0.4 : pressed ? 0.85 : 1,
-        borderWidth: kind === 'primary' ? 0 : 1 }, style]}>
-      <Text style={[s.btnText, { color: fg }]}>{title}</Text>
-    </Pressable>
+    <Press accessibilityRole="button" accessibilityState={{ disabled: !!disabled }} disabled={disabled}
+      ripple={primary ? 'rgba(255,255,255,0.18)' : 'rgba(0,0,0,0.08)'}
+      onPress={() => { if (primary) tap(); onPress(); }}
+      style={[s.btn, primary ? s.btnPrimary : s.btnSecondary, disabled && { opacity: 0.4 }, style]}>
+      <Text style={[s.btnText, { color: fg }]} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.4}>{title}</Text>
+    </Press>
   );
 }
 
@@ -37,53 +41,76 @@ export function Sub({ children }: { children: ReactNode }) { return <Text style=
 
 export function Check({ checked, onToggle, children }: { checked: boolean; onToggle: () => void; children: ReactNode }) {
   return (
-    <Pressable accessibilityRole="checkbox" accessibilityState={{ checked }} onPress={onToggle} style={s.check}>
+    <Press still accessibilityRole="checkbox" accessibilityState={{ checked }} onPress={() => { select(); onToggle(); }} style={s.check}>
       <View style={[s.box, checked && { backgroundColor: color.green, borderColor: color.green }]}>
         {checked ? <Text style={{ color: '#fff', fontWeight: '700' }}>✓</Text> : null}
       </View>
       <Text style={s.checkText}>{children}</Text>
-    </Pressable>
+    </Press>
   );
 }
 
 export function Stepper({ value, onChange, min = 0, max = 99, label }: { value: number; onChange: (n: number) => void; min?: number; max?: number; label: string }) {
+  const set = (n: number) => { if (n !== value) { select(); onChange(n); } };
   return (
     <View style={s.stepper}>
       <Text style={s.stepLabel}>{label}</Text>
-      <Pressable accessibilityLabel={`${label} 줄이기`} style={s.stepBtn} onPress={() => onChange(Math.max(min, value - 1))}><Text style={s.stepSign}>−</Text></Pressable>
-      <Text style={s.stepValue}>{value}명</Text>
-      <Pressable accessibilityLabel={`${label} 늘리기`} style={s.stepBtn} onPress={() => onChange(Math.min(max, value + 1))}><Text style={s.stepSign}>+</Text></Pressable>
+      <Press accessibilityRole="button" accessibilityLabel={`${label} 줄이기`} disabled={value <= min} style={[s.stepBtn, value <= min && { opacity: 0.4 }]}
+        onPress={() => set(Math.max(min, value - 1))}><Text style={s.stepSign}>−</Text></Press>
+      <Text style={s.stepValue} accessibilityLiveRegion="polite">{value}명</Text>
+      <Press accessibilityRole="button" accessibilityLabel={`${label} 늘리기`} disabled={value >= max} style={[s.stepBtn, value >= max && { opacity: 0.4 }]}
+        onPress={() => set(Math.min(max, value + 1))}><Text style={s.stepSign}>+</Text></Press>
     </View>
   );
 }
 
 export function Chip({ title, selected, onPress }: { title: string; selected: boolean; onPress: () => void }) {
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected }}
-      style={[s.chip, selected && { backgroundColor: color.green, borderColor: color.green }]}>
+    <Press onPress={() => { if (!selected) select(); onPress(); }} accessibilityRole="button" accessibilityState={{ selected }}
+      style={[s.chip, selected ? s.chipOn : null]}>
       <Text style={[s.chipText, selected && { color: '#fff' }]}>{title}</Text>
-    </Pressable>
+    </Press>
+  );
+}
+
+/** 메뉴 한 줄: 제목·설명·화살표 */
+export function MenuRow({ title, sub, onPress, last }: { title: string; sub?: string; onPress: () => void; last?: boolean }) {
+  return (
+    <Press accessibilityRole="button" onPress={onPress} style={[s.menuRow, !last && s.menuLine]}>
+      <View style={{ flex: 1 }}>
+        <Text style={s.menuTitle}>{title}</Text>
+        {sub ? <Text style={s.sub} numberOfLines={1}>{sub}</Text> : null}
+      </View>
+      <Text style={s.chev} importantForAccessibility="no">›</Text>
+    </Press>
   );
 }
 
 export const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: color.bg },
-  body: { padding: 20, gap: 16 },
-  footer: { padding: 16, paddingTop: 8, gap: 8, backgroundColor: color.bg },
-  btn: { minHeight: 56, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16, borderColor: color.line },
+  body: { padding: spacing.xl - spacing.xs, gap: spacing.lg },
+  footer: { paddingHorizontal: spacing.lg, paddingTop: spacing.sm, paddingBottom: spacing.lg, gap: spacing.sm, backgroundColor: color.bg },
+  btn: { minHeight: 56, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.lg },
+  btnPrimary: { backgroundColor: color.green, ...shadow.card },
+  btnSecondary: { backgroundColor: color.card, ...shadow.card },
   btnText: { fontSize: 17, fontWeight: '700' },
-  card: { backgroundColor: color.card, borderRadius: radius.md, borderWidth: 1, borderColor: color.lineSoft, padding: 16, gap: 10 },
-  title: { fontSize: 22, fontWeight: '700', color: color.text },
+  card: { backgroundColor: color.card, borderRadius: radius.lg, padding: spacing.lg, gap: spacing.md - 2, ...shadow.card },
+  title: { fontSize: 22, fontWeight: '700', color: color.text, letterSpacing: -0.3 },
   label: { fontSize: 15, fontWeight: '700', color: color.text },
   sub: { fontSize: 14, color: color.sub, lineHeight: 20 },
-  check: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48 },
+  check: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 48 },
   box: { width: 28, height: 28, borderRadius: 6, borderWidth: 2, borderColor: color.line, alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff' },
   checkText: { flex: 1, fontSize: 16, color: color.text, lineHeight: 22 },
-  stepper: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  stepper: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   stepLabel: { flex: 1, fontSize: 16, color: color.text },
-  stepBtn: { width: 52, height: 52, borderRadius: 26, borderWidth: 1, borderColor: color.line, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
+  stepBtn: { width: 52, height: 52, borderRadius: 26, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', ...shadow.card },
   stepSign: { fontSize: 26, color: color.text },
-  stepValue: { width: 56, textAlign: 'center', fontSize: 20, fontWeight: '700', color: color.text },
-  chip: { minHeight: 44, paddingHorizontal: 14, borderRadius: 22, borderWidth: 1, borderColor: color.line, backgroundColor: '#fff', justifyContent: 'center' },
-  chipText: { fontSize: 15, color: color.text },
+  stepValue: { width: 56, textAlign: 'center', fontSize: 20, fontWeight: '700', color: color.text, fontVariant: ['tabular-nums'] },
+  chip: { minHeight: 44, paddingHorizontal: spacing.lg - 2, borderRadius: 22, backgroundColor: '#fff', justifyContent: 'center', ...shadow.card },
+  chipOn: { backgroundColor: color.green },
+  chipText: { fontSize: 15, color: color.text, fontWeight: '600' },
+  menuRow: { flexDirection: 'row', alignItems: 'center', minHeight: 56, paddingHorizontal: spacing.lg, paddingVertical: spacing.md, backgroundColor: color.card, gap: spacing.sm },
+  menuLine: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: color.line },
+  menuTitle: { fontSize: 16, fontWeight: '700', color: color.text },
+  chev: { fontSize: 24, color: color.sub, marginTop: -2 },
 });

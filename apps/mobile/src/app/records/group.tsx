@@ -49,7 +49,7 @@ function Num({ v, u }: { v: string; u: string }) {
 const st = StyleSheet.create({
   name: { fontSize: 20, fontWeight: '800', color: color.green },
   row: { flexDirection: 'row', gap: 16, flexWrap: 'wrap' },
-  num: { fontSize: 22, fontWeight: '800', color: color.text },
+  num: { fontSize: 22, fontWeight: '800', color: color.text, fontVariant: ['tabular-nums'] },
   unit: { fontSize: 13, color: color.sub, fontWeight: '500' },
   sub: { gap: 4 },
   subName: { fontSize: 16, fontWeight: '700', color: color.text },

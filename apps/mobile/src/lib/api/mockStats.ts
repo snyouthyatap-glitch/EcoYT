@@ -16,6 +16,16 @@ export const mockMyRecords = {
   next_cursor: null as string | null,
 };
 
+export const mockDashboard = {
+  month: '2026-12',
+  plogging: { count: 2, items: 79, weight_kg: 3.95 },
+  zero_recipe: { count: 4, points: 55 },
+  carbon_total_kg: 5.02,
+  mission: { title: '12월은 대중교통 타기!', bonus_points: 5, done: true } as { title: string; bonus_points: number; done: boolean } | null,
+  rank: { rank: 7, total: 31 } as { rank: number; total: number } | null,
+  status: { pending: 2, rejected: 1 },
+};
+
 export function mockGroupRecords(groupId: string) {
   const g = mockConfig.groups.find((x) => x.id === groupId) ?? mockConfig.groups[0];
   const subs = g.subgroups.map((s, i) => ({ id: s.id, name: s.name, activity_count: 10 - i, people: 52 - i * 4, items: 1800 - i * 210, weight_kg: 26.4 - i * 3.1 }));

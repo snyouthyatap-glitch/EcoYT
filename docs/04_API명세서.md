@@ -190,6 +190,22 @@
 
 - `points`: 제로 레시피만, 승인되면 반영될 점수.
 
+### 2.5a `GET /v1/members/me/dashboard` — 개인 첫 화면 숫자 (회원)
+
+이번 달 숫자는 반려만 빼고 센다(확인 중 포함). 줄인 탄소 누적과 순위는 최종 승인된 기록만.
+
+```json
+{ "month": "2026-12",
+  "plogging": { "count": 2, "items": 79, "weight_kg": 3.95 },
+  "zero_recipe": { "count": 4, "points": 55 },
+  "carbon_total_kg": 5.02,
+  "mission": { "title": "12월은 대중교통 타기!", "bonus_points": 5, "done": true },
+  "rank": { "rank": 7, "total": 31 },
+  "status": { "pending": 2, "rejected": 1 } }
+```
+
+`mission`은 이번 달 미션이 없으면 `null`, `rank`는 이번 달 승인된 플로깅이 없으면 `null`. `status.rejected`는 최근 약 두 달 안의 반려 건수.
+
 ### 2.6 `GET /v1/members/me/records` — 내 기록 (회원)
 
 쿼리: `cursor`, `limit`(기본 20)

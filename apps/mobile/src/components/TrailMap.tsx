@@ -80,6 +80,6 @@ const st = StyleSheet.create({
   placeholder: { backgroundColor: color.greenSoft, alignItems: 'center', justifyContent: 'center', gap: 6, padding: 16 },
   phTitle: { fontSize: 18, fontWeight: '700', color: color.green },
   phText: { fontSize: 13, color: color.sub, textAlign: 'center' },
-  follow: { position: 'absolute', right: 12, bottom: 12, backgroundColor: '#fff', borderRadius: 20, paddingHorizontal: 14, height: 40, justifyContent: 'center', borderWidth: 1, borderColor: color.line },
+  follow: { position: 'absolute', right: 12, bottom: 12, backgroundColor: '#fff', borderRadius: 20, paddingHorizontal: 14, height: 44, justifyContent: 'center', elevation: 3, shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 6, shadowOffset: { width: 0, height: 2 } },
   followText: { fontSize: 14, fontWeight: '700', color: color.green },
 });

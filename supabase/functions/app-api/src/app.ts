@@ -271,6 +271,12 @@ export function createApp(deps: Deps) {
     return c.json(await db.call('app_member_records', [id, cursor, lim]));
   });
 
+  app.get('/v1/members/me/dashboard', async (c) => {
+    await readLimit(c);
+    const id = await requireMember(c);
+    return c.json(await db.call('app_member_dashboard', [id]));
+  });
+
   app.get('/v1/groups/search', async (c) => {
     await readLimit(c);
     const q = (c.req.query('q') ?? '').trim().slice(0, 30);

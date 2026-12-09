@@ -52,7 +52,7 @@ function Num({ v, u }: { v: string; u: string }) {
 
 const st = StyleSheet.create({
   row: { flexDirection: 'row', gap: 16, flexWrap: 'wrap' },
-  num: { fontSize: 22, fontWeight: '800', color: color.text },
+  num: { fontSize: 22, fontWeight: '800', color: color.text, fontVariant: ['tabular-nums'] },
   unit: { fontSize: 13, color: color.sub, fontWeight: '500' },
   item: { flexDirection: 'row', alignItems: 'center' },
   itemTitle: { fontSize: 16, color: color.text, fontWeight: '600' },

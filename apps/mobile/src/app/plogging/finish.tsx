@@ -101,7 +101,7 @@ export default function Finish() {
 const st = StyleSheet.create({
   thumb: { width: 96, height: 96, borderRadius: radius.sm, backgroundColor: color.lineSoft },
   weightRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  weight: { flex: 1, minHeight: 64, borderWidth: 1, borderColor: color.line, borderRadius: radius.md, backgroundColor: '#fff', paddingHorizontal: 16, fontSize: 32, fontWeight: '700', color: color.text, textAlign: 'right' },
+  weight: { flex: 1, minHeight: 64, borderWidth: 1, borderColor: color.line, borderRadius: radius.md, backgroundColor: '#fff', paddingHorizontal: 16, fontSize: 32, fontWeight: '700', color: color.text, textAlign: 'right', fontVariant: ['tabular-nums'] },
   kg: { fontSize: 22, fontWeight: '700', color: color.text },
   scaleGuide: { position: 'absolute', top: '38%', left: '20%', right: '20%', height: 90, borderWidth: 3, borderColor: '#fff', borderRadius: 12, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center' },
   scaleText: { color: '#fff', fontSize: 15, fontWeight: '700' },

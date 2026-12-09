@@ -9,7 +9,9 @@ import { formatKm } from '../../lib/carbon';
 import { stopTracking } from '../../lib/location/task';
 import { buttonHeight, layoutGrid } from '../../lib/plogging/grid';
 import { getState, setState, updateSession, useStore } from '../../lib/store';
-import { color, radius } from '../../lib/theme';
+import { color, radius, shadow } from '../../lib/theme';
+import { select, tap } from '../../lib/haptics';
+import { Press } from '../../components/Press';
 
 const GAP = 8;
 
@@ -73,17 +75,17 @@ export default function Run() {
           {rows.map((row, i) => (
             <View key={i} style={{ flexDirection: 'row', gap: GAP }}>
               {row.map((cell) => (
-                <Pressable key={cell.id} disabled={edit} onPress={() => bump(cell.id, 1)}
-                  accessibilityLabel={`${name(cell.id)} ${counts[cell.id] ?? 0}개, 누르면 하나 더하기`}
-                  style={({ pressed }) => [st.cat, { height: h, flex: 1 }, pressed && !edit && { backgroundColor: color.greenSoft }]}>
+                <Press key={cell.id} disabled={edit} onPress={() => { select(); bump(cell.id, 1); }} ripple="rgba(31,107,69,0.14)"
+                  accessibilityRole="button" accessibilityLabel={`${name(cell.id)} ${counts[cell.id] ?? 0}개, 누르면 하나 더하기`}
+                  style={[st.cat, { height: h, flex: 1 }]}>
                   {edit ? (
                     <View style={st.editRow}>
-                      <Pressable style={st.pm} onPress={() => bump(cell.id, -1)} accessibilityLabel={`${name(cell.id)} 빼기`}><Text style={st.pmText}>−</Text></Pressable>
+                      <Pressable style={st.pm} hitSlop={4} onPress={() => { select(); bump(cell.id, -1); }} accessibilityRole="button" accessibilityLabel={`${name(cell.id)} 빼기`}><Text style={st.pmText}>−</Text></Pressable>
                       <View style={{ alignItems: 'center' }}>
                         <Text style={st.catName}>{name(cell.id)}</Text>
                         <Text style={st.catCount}>{counts[cell.id] ?? 0}</Text>
                       </View>
-                      <Pressable style={st.pm} onPress={() => bump(cell.id, 1)} accessibilityLabel={`${name(cell.id)} 더하기`}><Text style={st.pmText}>+</Text></Pressable>
+                      <Pressable style={st.pm} hitSlop={4} onPress={() => { select(); bump(cell.id, 1); }} accessibilityRole="button" accessibilityLabel={`${name(cell.id)} 더하기`}><Text style={st.pmText}>+</Text></Pressable>
                     </View>
                   ) : (
                     <>
@@ -91,17 +93,17 @@ export default function Run() {
                       <Text style={st.catCount}>{counts[cell.id] ?? 0}</Text>
                     </>
                   )}
-                </Pressable>
+                </Press>
               ))}
             </View>
           ))}
         </View>
       </View>
       <View style={st.bottom}>
-        <Pressable style={[st.editBtn, edit && { backgroundColor: color.text }]} onPress={() => setEdit(!edit)}>
+        <Press accessibilityRole="button" style={[st.editBtn, edit && { backgroundColor: color.text }]} onPress={() => { select(); setEdit(!edit); }}>
           <Text style={[st.editText, edit && { color: '#fff' }]}>{edit ? '완료' : '수정'}</Text>
-        </Pressable>
-        <Pressable style={st.end} onPress={finish}><Text style={st.endText}>끝내기</Text></Pressable>
+        </Press>
+        <Press accessibilityRole="button" ripple="rgba(255,255,255,0.18)" style={st.end} onPress={() => { tap(); finish(); }}><Text style={st.endText}>끝내기</Text></Press>
       </View>
     </SafeAreaView>
   );
@@ -112,19 +114,19 @@ const st = StyleSheet.create({
   top: { paddingHorizontal: 16, paddingVertical: 8, backgroundColor: color.card },
   who: { fontSize: 14, color: color.sub },
   stats: { flexDirection: 'row', justifyContent: 'space-between' },
-  big: { fontSize: 28, fontWeight: '800', color: color.text },
+  big: { fontSize: 28, fontWeight: '800', color: color.text, fontVariant: ['tabular-nums'] },
   unit: { fontSize: 15, fontWeight: '500', color: color.sub },
   banner: { position: 'absolute', top: 8, left: 8, right: 8, backgroundColor: color.warnBg, borderRadius: 8, padding: 8 },
   bannerText: { color: color.warnFg, textAlign: 'center', fontSize: 13 },
-  cat: { backgroundColor: color.card, borderRadius: radius.md, borderWidth: 1, borderColor: color.line, alignItems: 'center', justifyContent: 'center' },
+  cat: { backgroundColor: color.card, borderRadius: radius.lg, alignItems: 'center', justifyContent: 'center', ...shadow.card },
   catName: { fontSize: 17, fontWeight: '700', color: color.text },
-  catCount: { fontSize: 26, fontWeight: '800', color: color.green },
+  catCount: { fontSize: 26, fontWeight: '800', color: color.green, fontVariant: ['tabular-nums'] },
   editRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', alignSelf: 'stretch', paddingHorizontal: 8 },
   pm: { width: 48, height: 48, borderRadius: 24, backgroundColor: color.bg, alignItems: 'center', justifyContent: 'center' },
   pmText: { fontSize: 26, color: color.text },
   bottom: { flexDirection: 'row', gap: 8, padding: 12 },
-  editBtn: { width: 96, height: 60, borderRadius: radius.md, borderWidth: 1, borderColor: color.line, backgroundColor: color.card, alignItems: 'center', justifyContent: 'center' },
+  editBtn: { width: 96, height: 60, borderRadius: radius.md, backgroundColor: color.card, alignItems: 'center', justifyContent: 'center', ...shadow.card },
   editText: { fontSize: 17, fontWeight: '700', color: color.text },
-  end: { flex: 1, height: 60, borderRadius: radius.md, backgroundColor: color.green, alignItems: 'center', justifyContent: 'center' },
+  end: { flex: 1, height: 60, borderRadius: radius.md, backgroundColor: color.green, alignItems: 'center', justifyContent: 'center', ...shadow.card },
   endText: { fontSize: 19, fontWeight: '800', color: '#fff' },
 });

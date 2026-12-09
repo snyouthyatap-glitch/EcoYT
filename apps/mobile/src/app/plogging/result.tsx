@@ -94,7 +94,7 @@ const st = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   stat: { width: '47%', backgroundColor: color.bg, borderRadius: radius.md, padding: 12 },
   statLabel: { fontSize: 13, color: color.sub },
-  statValue: { fontSize: 26, fontWeight: '800', color: color.text },
+  statValue: { fontSize: 26, fontWeight: '800', color: color.text, fontVariant: ['tabular-nums'] },
   statUnit: { fontSize: 14, fontWeight: '500', color: color.sub },
   cats: { fontSize: 14, color: color.text },
   compare: { fontSize: 16, fontWeight: '700', color: color.green, lineHeight: 22 },
