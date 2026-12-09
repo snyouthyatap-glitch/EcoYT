@@ -1,0 +1,32 @@
+# 관리자 웹(apps/admin)을 빌드해 gh-pages 브랜치에 올린다 → GitHub Pages
+name: admin-pages
+on:
+  push:
+    branches: [main, claude/mobile-app]
+    paths: ['apps/admin/**', '.github/workflows/admin-pages.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: { group: admin-pages, cancel-in-progress: true }
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: apps/admin } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: apps/admin/package-lock.json }
+      - run: npm ci
+      - run: npm run build
+        env:  # 공개돼도 되는 값만 (publishable 키는 브라우저에 실린다. 권한은 DB 함수가 확인)
+          VITE_SUPABASE_URL: https://ynkqpjslnwimeycjfctl.supabase.co
+          VITE_SUPABASE_ANON_KEY: sb_publishable_rgRkx4p_O8L1XDa-nG9-AA_xvPybpHb
+          VITE_APP_API_URL: https://ynkqpjslnwimeycjfctl.supabase.co/functions/v1/app-api
+      - name: gh-pages 브랜치에 올리기
+        run: |
+          cd dist
+          touch .nojekyll
+          git init -q -b gh-pages
+          git add -A
+          git -c user.name="github-actions" -c user.email="github-actions@users.noreply.github.com" commit -q -m "deploy ${GITHUB_SHA::7}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" gh-pages
