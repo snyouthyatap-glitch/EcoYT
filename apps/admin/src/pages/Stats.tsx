@@ -1,9 +1,9 @@
-// ADM-02 숫자 보기 (최종 승인 기록만)
+// ADM-02 통계 (최종 승인 기록만)
 import { useEffect, useState } from 'react';
 import * as api from '../api/admin';
 import type { Group, MonthRow, PloggingStats, ZeroStats } from '../api/types';
-import { Card, ErrorText, Stat, Tabs } from '../components/ui';
-import { fmtKg, fmtKm, fmtN, monthRange, todayKst } from '../labels';
+import { Button, Card, ErrorText, Stat, Tabs } from '../components/ui';
+import { fmtKg, fmtN, monthRange, todayKst } from '../labels';
 
 type Period = 'month' | 'year' | 'custom';
 
@@ -24,23 +24,28 @@ export default function Stats() {
 
   useEffect(() => { api.listGroups().then(setGroups).catch(() => {}); }, []);
 
-  const range = period === 'month' ? monthRange(month) : period === 'year' ? { from: `${year}-01-01`, to: `${year}-12-31` } : { from, to };
-  const chartYear = period === 'year' ? year : Number((period === 'month' ? month : to).slice(0, 4));
+  const draftRange = period === 'month' ? monthRange(month) : period === 'year' ? { from: `${year}-01-01`, to: `${year}-12-31` } : { from, to };
+  const draftYear = period === 'year' ? year : Number((period === 'month' ? month : to).slice(0, 4));
+  const [applied, setApplied] = useState({ ...draftRange, groupId, chartYear: draftYear });
+  const dirty = applied.from !== draftRange.from || applied.to !== draftRange.to || applied.groupId !== groupId;
+  const apply = () => setApplied({ ...draftRange, groupId, chartYear: draftYear });
+  const range = { from: applied.from, to: applied.to };
+  const chartYear = applied.chartYear;
 
   useEffect(() => {
-    const f = { ...range, group_ids: groupId ? [groupId] : undefined };
+    const f = { ...range, group_ids: applied.groupId ? [applied.groupId] : undefined };
     setError(null);
     const p = tab === 'plogging' ? api.statsPlogging(f).then(setPlog) : api.statsZero(f).then(setZero);
     Promise.all([p, api.statsMonthly({ group_ids: f.group_ids, kind: tab, year: chartYear }).then(setMonthly)]).catch(setError);
-  }, [tab, range.from, range.to, groupId, chartYear]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [tab, range.from, range.to, applied.groupId, chartYear]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="page">
       <div className="page-head">
-        <h2>숫자 보기</h2>
+        <h2>통계</h2>
         <Tabs value={tab} onChange={setTab} items={[['plogging', '플로깅'], ['zero_recipe', '제로 레시피']]} />
       </div>
-      <div className="filters">
+      <form className="filters" onSubmit={(e) => { e.preventDefault(); apply(); }}>
         <select value={period} onChange={(e) => setPeriod(e.target.value as Period)} aria-label="기간 종류">
           <option value="month">월별</option><option value="year">연별</option><option value="custom">직접 고르기</option>
         </select>
@@ -54,8 +59,9 @@ export default function Stats() {
           <option value="">모든 그룹</option>
           {groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
         </select>
-        <span className="muted small">최종 승인된 기록만 셉니다</span>
-      </div>
+        <Button small kind="primary" type="submit" disabled={!dirty}>적용</Button>
+        <span className="muted small">최종 승인된 기록만 세요</span>
+      </form>
       <ErrorText error={error} />
 
       {tab === 'plogging' && plog && <>
@@ -65,8 +71,6 @@ export default function Stats() {
             sub={`남 ${fmtN(plog.summary.people_male)} · 여 ${fmtN(plog.summary.people_female)}`} />
           <Stat label="개인 회원" value={`${fmtN(plog.summary.unique_members)}명`} sub={`참여 ${fmtN(plog.summary.member_visits)}회`} />
           <Stat label="주운 쓰레기" value={`${fmtN(plog.summary.items)}개`} sub={fmtKg(plog.summary.weight_kg)} />
-          <Stat label="줄인 탄소" value={fmtKg(plog.summary.carbon_kg)} />
-          <Stat label="걸은 거리" value={fmtKm(plog.summary.distance_m)} />
         </div>
         <div className="grid2">
           <Card title="종류별 개수">
@@ -96,13 +100,12 @@ export default function Stats() {
           <Stat label="점수 합계" value={`${fmtN(zero.points)}점`} />
           <Stat label="참여 회원" value={`${fmtN(zero.unique_members)}명`} />
           <Stat label="이달의 미션 참여" value={`${fmtN(zero.mission_count)}회`} />
-          <Stat label="줄인 탄소" value={fmtKg(zero.carbon_kg)} />
         </div>
         <div className="grid2">
           <Card title="항목별">
             <table className="table">
-              <thead><tr><th>항목</th><th>횟수</th><th>점수</th><th>줄인 탄소</th></tr></thead>
-              <tbody>{zero.items.map((i) => <tr key={i.item_id}><td>{i.name}</td><td>{fmtN(i.count)}</td><td>{fmtN(i.points)}</td><td>{fmtKg(i.carbon_kg)}</td></tr>)}</tbody>
+              <thead><tr><th>항목</th><th>횟수</th><th>점수</th></tr></thead>
+              <tbody>{zero.items.map((i) => <tr key={i.item_id}><td>{i.name}</td><td>{fmtN(i.count)}</td><td>{fmtN(i.points)}</td></tr>)}</tbody>
             </table>
           </Card>
           <Card title={`${chartYear}년 월별 실천 횟수`}>

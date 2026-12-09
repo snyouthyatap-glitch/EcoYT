@@ -1,81 +1,134 @@
-// ADM-03 그룹 관리 (직접 등록. 엑셀 등록은 나중)
-import { useCallback, useEffect, useState } from 'react';
+// ADM-03 그룹 관리: 위쪽 요약 숫자 + 검색해서 찾은 그룹만 표로. 하위 그룹은 그룹을 열어서 관리
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import * as api from '../api/admin';
+import type { GroupSummary } from '../api/admin';
 import type { Group } from '../api/types';
-import { Badge, Button, Card, Empty, ErrorText, Field, Modal } from '../components/ui';
+import { Badge, Button, Empty, ErrorText, Field, Modal, Stat } from '../components/ui';
 import { GROUP_TYPES, fmtN } from '../labels';
 
+type Search = { q: string; status: '' | 'active' | 'closed' };
+
 export default function Groups() {
+  const [summary, setSummary] = useState<GroupSummary | null>(null);
+  const [draft, setDraft] = useState<Search>({ q: '', status: 'active' });
+  const [search, setSearch] = useState<Search | null>(null);
   const [groups, setGroups] = useState<Group[] | null>(null);
-  const [q, setQ] = useState('');
-  const [status, setStatus] = useState<'' | 'active' | 'closed'>('active');
-  const [editing, setEditing] = useState<Group | 'new' | null>(null);
+  const [openId, setOpenId] = useState<string | 'new' | null>(null);
   const [error, setError] = useState<unknown>(null);
 
-  const load = useCallback(() => {
-    api.listGroups({ q: q || undefined, status: status || undefined }).then(setGroups).catch(setError);
-  }, [q, status]);
-  useEffect(load, [load]);
+  const loadSummary = useCallback(() => { api.groupSummary().then(setSummary).catch(setError); }, []);
+  const loadGroups = useCallback(() => {
+    if (!search) return;
+    api.listGroups({ q: search.q || undefined, status: search.status || undefined }).then(setGroups).catch(setError);
+  }, [search]);
+  useEffect(loadSummary, [loadSummary]);
+  useEffect(loadGroups, [loadGroups]);
 
-  const act = async (fn: () => Promise<unknown>) => {
-    setError(null);
-    try { await fn(); load(); } catch (e) { setError(e); }
-  };
+  const submit = (e: FormEvent) => { e.preventDefault(); setError(null); setSearch({ ...draft, q: draft.q.trim() }); };
+  const refresh = () => { loadSummary(); loadGroups(); };
+  const open = openId && openId !== 'new' ? groups?.find((g) => g.id === openId) ?? null : null;
 
   return (
     <div className="page">
       <div className="page-head">
         <h2>그룹</h2>
-        <Button kind="primary" onClick={() => setEditing('new')}>그룹 등록</Button>
+        <Button kind="primary" onClick={() => setOpenId('new')}>그룹 등록</Button>
       </div>
-      <div className="filters">
-        <input placeholder="이름·초성으로 찾기 (예: ㅇㅌㅊ)" value={q} onChange={(e) => setQ(e.target.value)} aria-label="찾기" />
-        <select value={status} onChange={(e) => setStatus(e.target.value as typeof status)} aria-label="상태">
+
+      <div className="stats">
+        <Stat label="운영 중인 그룹" value={summary ? `${fmtN(summary.group_count)}개` : '–'} sub={summary?.closed_count ? `종료 ${fmtN(summary.closed_count)}개` : undefined} />
+        <Stat label="하위 그룹 (반·팀)" value={summary ? `${fmtN(summary.subgroup_count)}개` : '–'} />
+        <Stat label="그룹 소속 회원" value={summary ? `${fmtN(summary.member_count)}명` : '–'} sub={summary ? `가입한 개인 회원 전체 ${fmtN(summary.all_member_count)}명` : undefined} />
+      </div>
+
+      <form className="search-bar" onSubmit={submit} role="search">
+        <input className="grow" placeholder="그룹 이름이나 초성으로 찾기 (예: 야탑초, ㅇㅌㅊ)" value={draft.q}
+          onChange={(e) => setDraft({ ...draft, q: e.target.value })} aria-label="그룹 찾기" />
+        <select value={draft.status} onChange={(e) => setDraft({ ...draft, status: e.target.value as Search['status'] })} aria-label="상태">
           <option value="active">운영 중</option><option value="closed">종료</option><option value="">전체</option>
         </select>
-      </div>
+        <Button kind="primary" type="submit">검색</Button>
+      </form>
       <ErrorText error={error} />
-      {groups?.length === 0 && <Empty>그룹이 없어요</Empty>}
-      <div className="group-list">
-        {groups?.map((g) => (
-          <Card key={g.id}
-            title={<>{g.name} <Badge>{GROUP_TYPES[g.group_type] ?? g.group_type}</Badge>{g.status === 'closed' && <Badge tone="red">종료</Badge>}</>}
-            actions={<Button small onClick={() => setEditing(g)}>수정</Button>}>
-            <div className="muted small">
-              {g.aliases.length > 0 && <>다른 이름: {g.aliases.join(', ')} · </>}기록 {fmtN(g.activity_count)}건{g.memo && <> · {g.memo}</>}
-            </div>
-            <div className="chips">
-              {g.subgroups.map((s) => (
-                <span key={s.id} className={`chip${s.is_hidden ? ' off' : ''}`}>
-                  {s.name}
-                  {s.is_hidden
-                    ? <button className="link" onClick={() => act(() => api.restoreSubgroup(s.id))}>되살리기</button>
-                    : <button className="x" aria-label={`${s.name} 빼기`} onClick={() => {
-                        if (confirm(`'${s.name}'을(를) 뺄까요? 기록이 있으면 숨김 처리돼요.`)) void act(() => api.removeSubgroup(s.id));
-                      }}>×</button>}
-                </span>
-              ))}
-              <AddSub onAdd={(names) => act(() => api.addSubgroups(g.id, names))} />
-            </div>
-          </Card>
+
+      {!search && <Empty>그룹 이름을 넣고 검색해 주세요. 비워 두고 검색하면 모두 보여요.</Empty>}
+      {search && groups?.length === 0 && <Empty>‘{search.q}’에 맞는 그룹이 없어요</Empty>}
+      {search && !!groups?.length && (
+        <table className="table">
+          <thead><tr><th className="left">그룹</th><th className="hide-sm">종류</th><th>하위 그룹</th><th>회원</th><th className="hide-sm">기록</th><th>상태</th><th /></tr></thead>
+          <tbody>
+            {groups.map((g) => (
+              <tr key={g.id} className="clickable" onClick={() => setOpenId(g.id)}>
+                <td className="left"><strong>{g.name}</strong>{g.aliases.length > 0 && <div className="muted small">{g.aliases.join(', ')}</div>}</td>
+                <td className="hide-sm">{GROUP_TYPES[g.group_type] ?? g.group_type}</td>
+                <td>{fmtN(g.subgroups.filter((s) => !s.is_hidden).length)}개</td>
+                <td>{fmtN(g.member_count)}명</td>
+                <td className="hide-sm">{fmtN(g.activity_count)}건</td>
+                <td>{g.status === 'closed' ? <Badge tone="red">종료</Badge> : <Badge tone="green">운영 중</Badge>}</td>
+                <td><Button small onClick={(e) => { e.stopPropagation(); setOpenId(g.id); }}>관리</Button></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+
+      {openId === 'new' && <GroupForm group={null} onClose={() => setOpenId(null)} onSaved={() => { setOpenId(null); refresh(); }} />}
+      {open && <GroupDetail group={open} onClose={() => setOpenId(null)} onChanged={refresh} />}
+    </div>
+  );
+}
+
+function GroupDetail({ group, onClose, onChanged }: { group: Group; onClose: () => void; onChanged: () => void }) {
+  const [editing, setEditing] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const act = async (fn: () => Promise<unknown>) => {
+    setError(null);
+    try { await fn(); onChanged(); } catch (e) { setError(e); }
+  };
+  if (editing) return <GroupForm group={group} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); onChanged(); }} />;
+
+  return (
+    <Modal title={group.name} onClose={onClose}
+      footer={<><Button onClick={() => setEditing(true)}>이름·종류·상태 수정</Button><span className="grow" /><Button kind="primary" onClick={onClose}>닫기</Button></>}>
+      <ErrorText error={error} />
+      <dl className="kv">
+        <dt>종류</dt><dd>{GROUP_TYPES[group.group_type] ?? group.group_type}</dd>
+        <dt>상태</dt><dd>{group.status === 'closed' ? '종료' : '운영 중'}</dd>
+        {group.aliases.length > 0 && <><dt>다른 이름</dt><dd>{group.aliases.join(', ')}</dd></>}
+        <dt>회원 · 기록</dt><dd>{fmtN(group.member_count)}명 · {fmtN(group.activity_count)}건</dd>
+        {group.memo && <><dt>메모</dt><dd>{group.memo}</dd></>}
+      </dl>
+      <h4>하위 그룹 (반·팀)</h4>
+      <div className="chips">
+        {group.subgroups.length === 0 && <span className="muted small">아직 없어요</span>}
+        {group.subgroups.map((s) => (
+          <span key={s.id} className={`chip${s.is_hidden ? ' off' : ''}`}>
+            {s.name}
+            {s.is_hidden
+              ? <button type="button" className="link" onClick={() => act(() => api.restoreSubgroup(s.id))}>되살리기</button>
+              : <button type="button" className="x" aria-label={`${s.name} 빼기`} onClick={() => {
+                  if (confirm(`'${s.name}'을(를) 뺄까요? 기록이 있으면 숨김 처리돼요.`)) void act(() => api.removeSubgroup(s.id));
+                }}>×</button>}
+          </span>
         ))}
       </div>
-      {editing && <GroupForm group={editing === 'new' ? null : editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load(); }} />}
-    </div>
+      <AddSub onAdd={(names) => act(() => api.addSubgroups(group.id, names))} />
+    </Modal>
   );
 }
 
 function AddSub({ onAdd }: { onAdd: (names: string[]) => void }) {
   const [v, setV] = useState('');
-  const submit = () => {
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
     const names = v.split(',').map((s) => s.trim()).filter(Boolean);
     if (names.length) { onAdd(names); setV(''); }
   };
   return (
-    <span className="add-sub">
-      <input value={v} onChange={(e) => setV(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && submit()} placeholder="하위 그룹 추가 (쉼표로 여러 개)" />
-      <Button small onClick={submit}>추가</Button>
-    </span>
+    <form className="add-sub" onSubmit={submit}>
+      <input value={v} onChange={(e) => setV(e.target.value)} placeholder="하위 그룹 추가 (쉼표로 여러 개)" aria-label="하위 그룹 이름" />
+      <Button small type="submit" disabled={!v.trim()}>추가</Button>
+    </form>
   );
 }
 
@@ -86,10 +139,11 @@ function GroupForm({ group, onClose, onSaved }: { group: Group | null; onClose: 
   const [status, setStatus] = useState(group?.status ?? 'active');
   const [memo, setMemo] = useState(group?.memo ?? '');
   const [subs, setSubs] = useState('');
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
 
   const save = async () => {
-    setError(null);
+    setError(null); setBusy(true);
     try {
       await api.upsertGroup({
         id: group?.id, name: name.trim(), group_type: type, status, memo: memo || null,
@@ -97,15 +151,15 @@ function GroupForm({ group, onClose, onSaved }: { group: Group | null; onClose: 
         subgroups: group ? undefined : subs.split(',').map((s) => s.trim()).filter(Boolean).map((n) => ({ name: n })),
       });
       onSaved();
-    } catch (e) { setError(e); }
+    } catch (e) { setError(e); } finally { setBusy(false); }
   };
 
   return (
     <Modal title={group ? '그룹 수정' : '그룹 등록'} onClose={onClose}
-      footer={<><Button onClick={onClose}>취소</Button><Button kind="primary" disabled={!name.trim()} onClick={save}>저장</Button></>}>
+      footer={<><Button onClick={onClose}>취소</Button><Button kind="primary" disabled={!name.trim() || busy} onClick={save}>저장</Button></>}>
       <ErrorText error={error} />
       <Field label="이름"><input value={name} onChange={(e) => setName(e.target.value)} placeholder="야탑초등학교" /></Field>
-      <Field label="다른 이름 (쉼표로)" hint="앱에서 찾을 때 씀. 예: 야탑초"><input value={aliases} onChange={(e) => setAliases(e.target.value)} /></Field>
+      <Field label="다른 이름 (쉼표로)" hint="앱에서 찾을 때 써요. 예: 야탑초"><input value={aliases} onChange={(e) => setAliases(e.target.value)} /></Field>
       <Field label="종류"><select value={type} onChange={(e) => setType(e.target.value)}>
         {Object.entries(GROUP_TYPES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
       </select></Field>

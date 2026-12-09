@@ -99,8 +99,8 @@ export default function Schedules() {
                   <div className="sched" key={s.id} onClick={() => manage && setEditing(s)} role={manage ? 'button' : undefined}>
                     <div className="sched-time">{s.start_time}<span className="muted"> ~ {s.end_time}</span></div>
                     <div className="sched-main">
-                      <strong>{s.group_name} {s.subgroup_name}</strong>
-                      <div className="muted small">{s.place ?? ''}{s.instructor_name ? ` · 강사 ${s.instructor_name}` : ''}{s.memo ? ` · ${s.memo}` : ''}</div>
+                      <strong>{s.group_name}{s.subgroup_name ? ` ${s.subgroup_name}` : ''}</strong>
+                      <div className="muted small">{[s.place, manage && s.instructor_name ? `담당 ${s.instructor_name}` : null, s.memo].filter(Boolean).join(' · ')}</div>
                     </div>
                     <Badge tone={st.tone}>{st.text}</Badge>
                   </div>

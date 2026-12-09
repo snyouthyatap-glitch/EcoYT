@@ -25,6 +25,8 @@ export const statsPlogging = (f: StatsFilter) => rpc<PloggingStats>('admin_stats
 export const statsZero = (f: StatsFilter) => rpc<ZeroStats>('admin_stats_zero', f);
 export const statsMonthly = (f: StatsFilter & { kind: string; year: number }) => rpc<MonthRow[]>('admin_stats_monthly', f);
 
+export type GroupSummary = { group_count: number; closed_count: number; subgroup_count: number; member_count: number; all_member_count: number };
+export const groupSummary = () => rpc<GroupSummary>('admin_group_summary');
 export const listGroups = (f: { status?: string; q?: string } = {}) => rpc<Group[]>('admin_list_groups', f);
 export const upsertGroup = (g: { id?: string; name: string; aliases: string[]; group_type: string; status?: string; memo?: string | null;
   subgroups?: { name: string }[] }) => rpc<{ id: string }>('admin_upsert_group', g);
@@ -48,5 +50,7 @@ export const upsertZeroItem = (z: { id?: string; name: string; is_active?: boole
   points?: number; carbon_kg?: number }) => rpc<{ id: string }>('admin_upsert_zero_item', z);
 export const setZeroItemValue = (item_id: string, points: number, carbon_kg: number, effective_from?: string) =>
   rpc('admin_set_zero_item_value', { item_id, points, carbon_kg, effective_from });
+export const deleteCategory = (id: string) => rpc('admin_delete_category', { id });
+export const deleteZeroItem = (id: string) => rpc('admin_delete_zero_item', { id });
 export const setMission = (m: { month: string; item_id: string | null; title?: string; bonus_points?: number }) => rpc('admin_set_mission', m);
 export const setSetting = (key: string, value: unknown) => rpc('admin_set_setting', { key, value });

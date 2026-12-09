@@ -29,6 +29,10 @@ export default function Settings() {
     [ids[i], ids[i + d]] = [ids[i + d], ids[i]];
     void act(() => api.reorderCategories(ids), '순서를 바꿨어요');
   };
+  const remove = (used: boolean, name: string, fn: () => Promise<unknown>) => {
+    if (used) { setError(new Error(`'${name}'은(는) 이미 기록에 쓰여서 지울 수 없어요. 수정에서 '사용 중'을 끄면 앱에서 빠져요.`)); return; }
+    if (confirm(`'${name}'을(를) 지울까요? 되돌릴 수 없어요.`)) void act(fn, '지웠어요');
+  };
   const guide = String(cfg.settings['photo.guide_mode'] ?? 'bag');
   const thisMonth = todayKst().slice(0, 7);
   const nextMonth = (() => { const [y, m] = thisMonth.split('-').map(Number); return new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 7); })();
@@ -48,13 +52,14 @@ export default function Settings() {
               const i = active.findIndex((x) => x.id === c.id);
               return (
                 <tr key={c.id} className={c.is_active ? '' : 'dim'}>
-                  <td>{c.is_active && <><button className="link" disabled={i === 0} onClick={() => move(i, -1)}>▲</button>
-                    <button className="link" disabled={i === active.length - 1} onClick={() => move(i, 1)}>▼</button></>}</td>
+                  <td>{c.is_active && <><span className="order"><button className="icon-btn" disabled={i === 0} onClick={() => move(i, -1)} aria-label={`${c.name} 위로`}>▲</button>
+                    <button className="icon-btn" disabled={i === active.length - 1} onClick={() => move(i, 1)} aria-label={`${c.name} 아래로`}>▼</button></span></>}</td>
                   <td>{c.name}</td>
                   <td>{c.is_wide ? '넓게' : '보통'}</td>
                   <td>{Number(c.carbon_kg_per_item)}kg</td>
                   <td>{c.is_active ? <Badge tone="green">사용 중</Badge> : <Badge>쉬는 중</Badge>}</td>
-                  <td><Button small onClick={() => setCat(c)}>수정</Button></td>
+                  <td className="actions"><Button small onClick={() => setCat(c)}>수정</Button>
+                    <Button small kind="danger" onClick={() => remove(c.used, c.name, () => api.deleteCategory(c.id))}>지우기</Button></td>
                 </tr>
               );
             })}
@@ -71,7 +76,8 @@ export default function Settings() {
                 <td>{z.name}</td><td>{z.points}점</td><td>{Number(z.carbon_kg)}kg</td><td>{z.daily_limit ?? '없음'}</td>
                 <td className="left small">{z.guide_text}</td>
                 <td>{z.is_active ? <Badge tone="green">사용 중</Badge> : <Badge>쉬는 중</Badge>}</td>
-                <td><Button small onClick={() => setZero(z)}>수정</Button></td>
+                <td className="actions"><Button small onClick={() => setZero(z)}>수정</Button>
+                  <Button small kind="danger" onClick={() => remove(z.used, z.name, () => api.deleteZeroItem(z.id))}>지우기</Button></td>
               </tr>
             ))}
           </tbody>
@@ -80,7 +86,7 @@ export default function Settings() {
 
       <div className="grid2">
         <Card title="이달의 미션">
-          {[thisMonth, nextMonth].map((m) => <MissionRow key={m} month={m} cfg={cfg} onSave={(x) => act(() => api.setMission(x))} />)}
+          {[thisMonth, nextMonth].map((m) => <MissionRow key={m} month={m} cfg={cfg} onSave={(x) => act(() => api.setMission(x), x.item_id ? '저장했어요' : '미션을 지웠어요')} />)}
           <p className="muted small">미션 항목을 실천하면 기본 점수에 보너스 점수가 더해져요.</p>
         </Card>
         <Card title="사진 안내 방식">
@@ -95,6 +101,8 @@ export default function Settings() {
           </div>
         </Card>
       </div>
+
+      <RulesCard settings={cfg.settings} onSave={(changes) => act(async () => { for (const [k, v] of changes) await api.setSetting(k, v); })} />
 
       {cat && <CategoryForm value={cat} onClose={() => setCat(null)} onSave={async (c, carbonChanged) => {
         await act(async () => {
@@ -130,6 +138,7 @@ function MissionRow({ month, cfg, onSave }: { month: string; cfg: AdminConfig; o
       <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={`${Number(month.slice(5))}월은 대중교통 타기!`} aria-label="미션 문구" />
       <input type="number" min={0} value={bonus} onChange={(e) => setBonus(Number(e.target.value))} className="num" aria-label="보너스 점수" />점
       <Button small onClick={() => onSave({ month, item_id: item || null, title, bonus_points: bonus })}>저장</Button>
+      {cur && <Button small kind="danger" onClick={() => { if (confirm(`${Number(month.slice(5))}월 미션을 지울까요?`)) { setItem(''); onSave({ month, item_id: null }); } }}>지우기</Button>}
     </div>
   );
 }
@@ -165,5 +174,82 @@ function ZeroForm({ value, onClose, onSave }: { value: Partial<Zero>; onClose: (
       <Field label="하루 제한 (비우면 없음)"><input type="number" min={1} value={z.daily_limit ?? ''} onChange={(e) => setZ({ ...z, daily_limit: e.target.value ? Number(e.target.value) : null })} /></Field>
       <label className="check"><input type="checkbox" checked={z.is_active !== false} onChange={(e) => setZ({ ...z, is_active: e.target.checked })} />사용 중</label>
     </Modal>
+  );
+}
+
+type Comparison = { unit_kg: number; text: string };
+const NUMBER_RULES: [key: string, label: string, hint: string, step: number][] = [
+  ['activity.max_per_gender', '한 기록에 올릴 수 있는 인원 (남·여 각각)', '그룹 기록의 남·여 인원 최대값', 1],
+  ['activity.max_hours', '활동 최대 시간 (시간)', '이보다 길면 기록을 받지 않아요', 1],
+  ['flag.min_minutes', '의심: 활동 시간이 이보다 짧으면 (분)', '', 1],
+  ['flag.max_items_per_minute', '의심: 1분에 이보다 많이 주우면 (개)', '', 1],
+  ['carbon.walk_per_km', '걸은 1km당 줄인 탄소 (kg)', '0이면 걸은 거리는 탄소에 넣지 않아요', 0.001],
+];
+
+// 운영 기준: 사진·인원·의심 기준·순위 표시·탄소 비교 문구. 바꾼 것만 저장
+function RulesCard({ settings, onSave }: { settings: Record<string, unknown>; onSave: (changes: [string, unknown][]) => Promise<void> }) {
+  const initial = () => ({
+    photo: settings['photo.required_on_end'] !== false,
+    mask: settings['ranking.mask_names'] === true,
+    nums: Object.fromEntries(NUMBER_RULES.map(([k]) => [k, String(settings[k] ?? '')])),
+    weight: (settings['flag.weight_per_item_g'] ?? { min: 1, max: 500 }) as { min: number; max: number },
+    comps: ((settings['comparison.items'] ?? []) as Comparison[]).map((c) => ({ ...c })),
+  });
+  const [v, setV] = useState(initial);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => setV(initial()), [settings]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const changes = (): [string, unknown][] => {
+    const out: [string, unknown][] = [];
+    if (v.photo !== (settings['photo.required_on_end'] !== false)) out.push(['photo.required_on_end', v.photo]);
+    if (v.mask !== (settings['ranking.mask_names'] === true)) out.push(['ranking.mask_names', v.mask]);
+    for (const [k] of NUMBER_RULES) if (v.nums[k] !== String(settings[k] ?? '')) out.push([k, Number(v.nums[k])]);
+    if (JSON.stringify(v.weight) !== JSON.stringify(settings['flag.weight_per_item_g'] ?? { min: 1, max: 500 })) out.push(['flag.weight_per_item_g', v.weight]);
+    const comps = v.comps.filter((c) => c.text.trim() && c.unit_kg > 0);
+    if (JSON.stringify(comps) !== JSON.stringify(settings['comparison.items'] ?? [])) out.push(['comparison.items', comps]);
+    return out;
+  };
+  const pending = changes();
+  const setComp = (i: number, p: Partial<Comparison>) => setV({ ...v, comps: v.comps.map((c, j) => (j === i ? { ...c, ...p } : c)) });
+
+  return (
+    <Card title="운영 기준" actions={<Button small kind="primary" disabled={!pending.length || busy}
+      onClick={async () => { setBusy(true); try { await onSave(pending); } finally { setBusy(false); } }}>
+      {pending.length ? `바뀐 ${pending.length}개 저장` : '저장'}</Button>}>
+      <p className="muted small">바꾼 값은 오늘부터 적용돼요. 지난 기록은 그때 기준으로 남아요.</p>
+      <div className="rules">
+        <label className="check"><input type="checkbox" checked={v.photo} onChange={(e) => setV({ ...v, photo: e.target.checked })} />플로깅을 끝낼 때 사진을 꼭 찍게 하기</label>
+        <label className="check"><input type="checkbox" checked={v.mask} onChange={(e) => setV({ ...v, mask: e.target.checked })} />순위 사이트에서 개인 별명 가리기 (예: 지구**)</label>
+        <div className="rules-grid">
+          {NUMBER_RULES.map(([k, label, hint, step]) => (
+            <Field key={k} label={label} hint={hint || undefined}>
+              <input type="number" min={0} step={step} value={v.nums[k]} onChange={(e) => setV({ ...v, nums: { ...v.nums, [k]: e.target.value } })} />
+            </Field>
+          ))}
+          <Field label="의심: 1개당 무게가 이 범위 밖이면 (g)">
+            <span className="row nowrap">
+              <input type="number" min={0} value={v.weight.min} onChange={(e) => setV({ ...v, weight: { ...v.weight, min: Number(e.target.value) } })} aria-label="최소 g" />
+              <span className="muted">~</span>
+              <input type="number" min={0} value={v.weight.max} onChange={(e) => setV({ ...v, weight: { ...v.weight, max: Number(e.target.value) } })} aria-label="최대 g" />
+            </span>
+          </Field>
+        </div>
+        <div>
+          <div className="card-head"><h4>탄소 비교 문구</h4>
+            <Button small onClick={() => setV({ ...v, comps: [...v.comps, { unit_kg: 1, text: '' }] })}>문구 추가</Button></div>
+          <p className="muted small">앱 결과 화면에 “줄인 탄소는 ○○만큼”으로 보여요. 문구의 {'{n}'} 자리에 숫자가 들어가요.</p>
+          {v.comps.length === 0 && <p className="muted small">문구가 없어요</p>}
+          {v.comps.map((c, i) => (
+            <div className="comp-row" key={i}>
+              <input className="grow" value={c.text} onChange={(e) => setComp(i, { text: e.target.value })} placeholder="페트병 {n}개 만들 때 나오는 탄소만큼" aria-label="문구" />
+              <span className="row nowrap"><span className="muted small">1단위 =</span>
+                <input type="number" className="num" step={0.01} min={0} value={c.unit_kg} onChange={(e) => setComp(i, { unit_kg: Number(e.target.value) })} aria-label="1단위 kg" />
+                <span className="muted small">kg</span></span>
+              <Button small kind="danger" onClick={() => setV({ ...v, comps: v.comps.filter((_, j) => j !== i) })}>지우기</Button>
+            </div>
+          ))}
+        </div>
+      </div>
+    </Card>
   );
 }

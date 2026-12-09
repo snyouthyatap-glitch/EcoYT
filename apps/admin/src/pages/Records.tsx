@@ -4,16 +4,25 @@ import * as api from '../api/admin';
 import { photoUrls } from '../api/client';
 import type { ActivityDetail, ActivityRow, Group, Status } from '../api/types';
 import { useAuth, useIsInstructor } from '../auth';
-import { Badge, Button, Empty, ErrorText, Field, Modal, Stepper } from '../components/ui';
+import { Badge, Button, Empty, ErrorText, Field, Modal, Stepper, Tabs } from '../components/ui';
 import { ENTRY, FLAGS, REJECT_REASONS, STATUS, fmtDate, fmtKg, fmtKm, fmtN, fmtTime } from '../labels';
 
 const PAGE_SIZE_KEY = 'records.page_size';
+const EMPTY_FILTER = { activity_type: '', entry: '', from: '', to: '', group_id: '', subgroup_id: '', flagged_only: false } as const satisfies Record<string, unknown>;
+
+// 탭별 상태: 승인 대기 = 내가 처리할 것, 승인 완료 = 내 단계를 지난 것, 전체 = 반려 포함 모두
+const statusesOf = (view: 'waiting' | 'done' | 'all', center: boolean): Status[] | undefined => {
+  if (view === 'all') return undefined;
+  if (view === 'waiting') return center ? ['pending', 'instructor_approved'] : ['pending'];
+  return center ? ['approved'] : ['instructor_approved', 'approved'];
+};
 const statusTone: Record<Status, 'yellow' | 'blue' | 'green' | 'red'> = {
   pending: 'yellow', instructor_approved: 'blue', approved: 'green', rejected: 'red',
 };
 
+type View = 'waiting' | 'done' | 'all';
 type Filter = {
-  activity_type: '' | 'plogging' | 'zero_recipe'; status: '' | Status; entry: '' | 'group' | 'personal' | 'manual';
+  activity_type: '' | 'plogging' | 'zero_recipe'; entry: '' | 'group' | 'personal' | 'manual';
   from: string; to: string; group_id: string; subgroup_id: string; flagged_only: boolean;
 };
 
@@ -22,7 +31,9 @@ export default function Records() {
   const instructor = useIsInstructor();
   const center = can('records.final_approve');
   const [groups, setGroups] = useState<Group[]>([]);
-  const [f, setF] = useState<Filter>({ activity_type: '', status: instructor ? 'pending' : '', entry: '', from: '', to: '', group_id: '', subgroup_id: '', flagged_only: false });
+  const [view, setView] = useState<View>('waiting');
+  const [draft, setDraft] = useState<Filter>(EMPTY_FILTER);
+  const [f, setF] = useState<Filter>(EMPTY_FILTER);
   const [page, setPage] = useState(1);
   const [size, setSize] = useState<number>(() => Number(localStorage.getItem(PAGE_SIZE_KEY)) || 20);
   const [data, setData] = useState<{ total: number; rows: ActivityRow[] } | null>(null);
@@ -41,7 +52,7 @@ export default function Records() {
     try {
       const r = await api.listActivities({
         activity_type: f.activity_type || undefined,
-        status: f.status ? [f.status] : undefined,
+        status: statusesOf(view, center),
         entry_types: f.entry ? [f.entry] : undefined,
         from: f.from || undefined, to: f.to || undefined,
         group_ids: f.group_id ? [f.group_id] : undefined,
@@ -53,11 +64,15 @@ export default function Records() {
       const paths = r.rows.map((x) => x.first_photo_path).filter((x): x is string => !!x);
       setThumbs(await photoUrls(paths));
     } catch (e) { setError(e); }
-  }, [f, page, size]);
+  }, [f, view, page, size, center]);
   useEffect(() => { void load(); }, [load]);
 
-  const set = (patch: Partial<Filter>) => { setF((x) => ({ ...x, ...patch })); setPage(1); };
-  const subgroups = groups.find((g) => g.id === f.group_id)?.subgroups ?? [];
+  const set = (patch: Partial<Filter>) => setDraft((x) => ({ ...x, ...patch }));
+  const dirty = JSON.stringify(draft) !== JSON.stringify(f);
+  const apply = () => { setF(draft); setPage(1); };
+  const reset = () => { setDraft(EMPTY_FILTER); setF(EMPTY_FILTER); setPage(1); };
+  const changeView = (v: View) => { setView(v); setPage(1); };
+  const subgroups = groups.find((g) => g.id === draft.group_id)?.subgroups ?? [];
   const rows = data?.rows ?? [];
   const pages = Math.max(1, Math.ceil((data?.total ?? 0) / size));
 
@@ -91,39 +106,40 @@ export default function Records() {
         </div>
       </div>
 
-      <div className="filters">
+      <Tabs value={view} onChange={changeView} items={[['waiting', '승인 대기'], ['done', '승인 완료'], ['all', '전체']]} />
+      <form className="filters" onSubmit={(e) => { e.preventDefault(); apply(); }}>
         {!instructor && (
-          <select value={f.activity_type} onChange={(e) => set({ activity_type: e.target.value as Filter['activity_type'] })} aria-label="종류">
+          <select value={draft.activity_type} onChange={(e) => set({ activity_type: e.target.value as Filter['activity_type'] })} aria-label="종류">
             <option value="">모든 종류</option><option value="plogging">플로깅</option><option value="zero_recipe">제로 레시피</option>
           </select>
         )}
-        <select value={f.status} onChange={(e) => set({ status: e.target.value as Filter['status'] })} aria-label="상태">
-          <option value="">모든 상태</option>
-          {(Object.keys(STATUS) as Status[]).map((s) => <option key={s} value={s}>{STATUS[s]}</option>)}
-        </select>
         {!instructor && (
-          <select value={f.entry} onChange={(e) => set({ entry: e.target.value as Filter['entry'] })} aria-label="입구">
+          <select value={draft.entry} onChange={(e) => set({ entry: e.target.value as Filter['entry'] })} aria-label="입구">
             <option value="">모든 입구</option><option value="group">그룹</option><option value="personal">개인</option><option value="manual">직접 입력</option>
           </select>
         )}
-        <select value={f.group_id} onChange={(e) => set({ group_id: e.target.value, subgroup_id: '' })} aria-label="그룹">
+        <select value={draft.group_id} onChange={(e) => set({ group_id: e.target.value, subgroup_id: '' })} aria-label="그룹">
           <option value="">모든 그룹</option>
           {groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
         </select>
         {subgroups.length > 0 && (
-          <select value={f.subgroup_id} onChange={(e) => set({ subgroup_id: e.target.value })} aria-label="하위 그룹">
+          <select value={draft.subgroup_id} onChange={(e) => set({ subgroup_id: e.target.value })} aria-label="하위 그룹">
             <option value="">모든 하위 그룹</option>
             {subgroups.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
           </select>
         )}
-        <input type="date" value={f.from} onChange={(e) => set({ from: e.target.value })} aria-label="시작일" />
+        <input type="date" value={draft.from} onChange={(e) => set({ from: e.target.value })} aria-label="시작일" />
         <span className="muted">~</span>
-        <input type="date" value={f.to} onChange={(e) => set({ to: e.target.value })} aria-label="종료일" />
-        <label className="check"><input type="checkbox" checked={f.flagged_only} onChange={(e) => set({ flagged_only: e.target.checked })} />표시 있는 것만</label>
+        <input type="date" value={draft.to} onChange={(e) => set({ to: e.target.value })} aria-label="종료일" />
+        <label className="check"><input type="checkbox" checked={draft.flagged_only} onChange={(e) => set({ flagged_only: e.target.checked })} />의심 기록만</label>
+        <span className="filters-actions">
+          <Button small kind="primary" type="submit" disabled={!dirty}>적용</Button>
+          <Button small kind="ghost" type="button" onClick={reset}>초기화</Button>
+        </span>
         <select value={size} onChange={(e) => { const n = Number(e.target.value); setSize(n); localStorage.setItem(PAGE_SIZE_KEY, String(n)); setPage(1); }} aria-label="표시 개수">
           {[20, 40, 80].map((n) => <option key={n} value={n}>{n}개씩</option>)}
         </select>
-      </div>
+      </form>
 
       {notice && <div className="notice" onClick={() => setNotice(null)}>{notice}</div>}
       <ErrorText error={error} />
@@ -131,34 +147,34 @@ export default function Records() {
       {data && rows.length === 0 && <Empty>조건에 맞는 기록이 없어요</Empty>}
       {rows.length > 0 && (
         <>
-          <table className="table">
+          <table className="table rec-table">
             <thead>
               <tr>
                 <th><input type="checkbox" checked={allChecked} onChange={toggleAll} aria-label="이 화면 전체 선택" /></th>
                 <th>사진</th><th>날짜</th>{!instructor && <th>입구</th>}<th>그룹 / 회원</th><th className="hide-sm">인원</th>
-                <th className="hide-sm">거리</th><th>개수·무게 / 항목</th><th>상태</th><th className="hide-sm">표시</th><th></th>
+                <th className="hide-sm">거리</th><th>개수·무게 / 항목</th><th>상태</th><th className="hide-sm">의심</th><th></th>
               </tr>
             </thead>
             <tbody>
               {rows.map((r) => (
                 <tr key={r.id}>
-                  <td><input type="checkbox" disabled={!canApprove(r)} checked={sel.has(r.id)} onChange={() => toggle(r.id)} aria-label="선택" /></td>
-                  <td>
+                  <td className="c-chk"><input type="checkbox" disabled={!canApprove(r)} checked={sel.has(r.id)} onChange={() => toggle(r.id)} aria-label="선택" /></td>
+                  <td className="c-thumb">
                     <button className="thumb" onClick={() => setDetail(r.id)} aria-label="자세히">
-                      {r.first_photo_path && thumbs[r.first_photo_path] ? <img src={thumbs[r.first_photo_path]} alt="" /> : <span>{r.photo_count ? '📷' : '–'}</span>}
+                      {r.first_photo_path && thumbs[r.first_photo_path] ? <img src={thumbs[r.first_photo_path]} alt="" /> : <span className="small muted">{r.photo_count ? '사진' : '없음'}</span>}
                     </button>
                   </td>
-                  <td>{fmtDate(r.date)}<div className="muted small">{fmtTime(r.started_at)}</div></td>
-                  {!instructor && <td>{ENTRY[r.entry_type]}{r.type === 'zero_recipe' && <div className="muted small">제로 레시피</div>}</td>}
-                  <td>{r.entry_type === 'personal' ? <>{r.nickname}<div className="muted small">{r.group_name ?? '소속 없음'}</div></>
+                  <td className="c-date">{fmtDate(r.date)}<div className="muted small">{fmtTime(r.started_at)}</div></td>
+                  {!instructor && <td className="c-entry">{ENTRY[r.entry_type]}{r.type === 'zero_recipe' && <div className="muted small">제로 레시피</div>}</td>}
+                  <td className="c-who">{r.entry_type === 'personal' ? <>{r.nickname}<div className="muted small">{r.group_name ?? '소속 없음'}</div></>
                     : <>{r.group_name}<div className="muted small">{r.subgroup_name}</div></>}</td>
-                  <td className="hide-sm">{r.entry_type === 'personal' ? '1' : `남 ${r.male} · 여 ${r.female}`}</td>
+                  <td className="hide-sm c-people">{r.entry_type === 'personal' ? '1' : `남 ${r.male} · 여 ${r.female}`}</td>
                   <td className="hide-sm">{r.type === 'plogging' ? fmtKm(r.distance_m) : '-'}</td>
-                  <td>{r.type === 'plogging' ? <>{fmtN(r.items)}개 · {fmtKg(r.weight_kg)}</> : <>{r.item_name} <span className="muted">{r.points}점</span></>}
+                  <td className="c-amount">{r.type === 'plogging' ? <>{fmtN(r.items)}개 · {fmtKg(r.weight_kg)}</> : <>{r.item_name} <span className="muted">{r.points}점</span></>}
                     {r.edited && <Badge tone="gray">수정됨</Badge>}</td>
-                  <td><Badge tone={statusTone[r.status]}>{STATUS[r.status]}</Badge></td>
-                  <td className="hide-sm">{r.flags.map((x) => <Badge key={x} tone="red">{FLAGS[x] ?? x}</Badge>)}</td>
-                  <td className="actions">
+                  <td className="c-status"><Badge tone={statusTone[r.status]}>{STATUS[r.status]}</Badge></td>
+                  <td className="c-flag">{r.flags.map((x) => <Badge key={x} tone="red">{FLAGS[x] ?? x}</Badge>)}</td>
+                  <td className="actions c-act">
                     {canApprove(r) && <Button small kind="primary" disabled={busy} onClick={() => approve([r.id])}>승인</Button>}
                     {canApprove(r) && <Button small kind="danger" disabled={busy} onClick={() => setRejecting([r.id])}>반려</Button>}
                     {canApprove(r) && <Button small onClick={() => setDetail(r.id)}>수정</Button>}
@@ -259,7 +275,7 @@ function Detail({ id, center, onClose, onChanged }: { id: string; center: boolea
               {d.entry_type !== 'personal' && <><dt>인원</dt><dd>남 {d.male} · 여 {d.female}</dd></>}
               <dt>시간</dt><dd>{fmtTime(d.started_at)} ~ {fmtTime(d.ended_at)}</dd>
               {d.type === 'plogging' && <><dt>거리</dt><dd>{fmtKm(d.distance_m)}</dd></>}
-              {d.flags.length > 0 && <><dt>표시</dt><dd>{d.flags.map((x) => <Badge key={x} tone="red">{FLAGS[x] ?? x}</Badge>)}</dd></>}
+              {d.flags.length > 0 && <><dt>의심</dt><dd>{d.flags.map((x) => <Badge key={x} tone="red">{FLAGS[x] ?? x}</Badge>)}</dd></>}
               {d.type === 'zero_recipe' && <><dt>항목</dt><dd>{d.zero_recipe_item_final?.name ?? d.zero_recipe_item?.name}
                 {d.zero_recipe_item_final && <s className="muted"> {d.zero_recipe_item?.name}</s>}</dd>
                 {d.note && <><dt>메모</dt><dd>{d.note}</dd></>}</>}

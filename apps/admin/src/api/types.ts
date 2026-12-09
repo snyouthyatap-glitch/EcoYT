@@ -31,7 +31,7 @@ export type ActivityDetail = {
 export type Subgroup = { id: string; name: string; sort_order: number; is_hidden: boolean };
 export type Group = {
   id: string; name: string; aliases: string[]; group_type: string; status: 'active' | 'closed'; memo: string | null;
-  activity_count: number; subgroups: Subgroup[];
+  activity_count: number; member_count: number; subgroups: Subgroup[];
 };
 
 export type Schedule = {
@@ -45,7 +45,7 @@ export type Account = { id: string; name: string; email: string; template: strin
 
 export type AdminConfig = {
   categories: { id: string; code: string; name: string; sort_order: number; is_wide: boolean; is_active: boolean; carbon_kg_per_item: number; used: boolean }[];
-  zero_items: { id: string; code: string; name: string; sort_order: number; is_active: boolean; guide_text: string; daily_limit: number | null; points: number; carbon_kg: number }[];
+  zero_items: { id: string; code: string; name: string; sort_order: number; is_active: boolean; guide_text: string; daily_limit: number | null; points: number; carbon_kg: number; used: boolean }[];
   missions: { month: string; item_id: string; item_name: string; title: string; bonus_points: number }[];
   settings: Record<string, unknown>;
 };
