@@ -59,7 +59,7 @@
     "mission": { "month": "2027-05", "item_id": "…", "title": "5월은 대중교통 타기!", "bonus_points": 5 }
   },
   "rules": { "photo_required_on_end": true, "photo_guide_mode": "bag", "max_per_gender": 30, "max_hours": 6, "weight_max_kg": 99.99 },
-  "carbon": { "plogging_per_kg": 0, "walk_per_km": 0, "zero_recipe": { "<item_id>": 0.0 } },
+  "carbon": { "per_item": { "<category_id>": 0.13 }, "walk_per_km": 0, "zero_recipe": { "<item_id>": 0.0 } },
   "comparison": [ { "unit_kg": 0.02, "text": "페트병 {n}개" } ],
   "card_template": null,
   "consent": { "version": "2027-01", "text": "…" },
@@ -317,6 +317,7 @@
 | 함수 | 인자 |
 |---|---|
 | `admin_list_categories` / `admin_upsert_category` | `id?`, `code`, `name`(≤6자), `sort_order`, `is_wide`, `is_active` (사용 중 8개 초과 시 오류) |
+| `admin_set_category_value` | `category_id`, `carbon_kg_per_item`, `effective_from` |
 | `admin_reorder_categories` | `ids[]` |
 | `admin_list_zero_items` / `admin_upsert_zero_item` | `id?`, `code`, `name`, `sort_order`, `is_active`, `guide_text`, `example_photo_path`, `daily_limit` |
 | `admin_set_zero_item_value` | `item_id`, `points`, `carbon_kg`, `effective_from` |
