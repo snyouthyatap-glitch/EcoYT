@@ -287,6 +287,65 @@ describe('App API', { skip }, () => {
     assert.ok(Number(last!.headers.get('retry-after')) > 0);
   });
 
+  test('회원가입·로그인: 같은 번호 여러 명, 임시 비밀번호, 비밀번호 바꾸기, 로그아웃', async () => {
+    const ph = `0105${String(Date.now()).slice(-7)}`;
+    const base = { gender: 'female', phone: `${ph.slice(0, 3)}-${ph.slice(3, 7)}-${ph.slice(7)}`, phone_owner: 'guardian', consent_version: cfg.consent.version };
+    const a = await call('POST', '/v1/auth/signup', { body: { ...base, name: '김하늘', birth_date: '2016-03-02', nickname: '하늘별', password: 'sky1234' } });
+    assert.equal(a.status, 201, JSON.stringify(a.body));
+    assert.equal(a.body.member.phone, ph);
+    assert.equal(a.body.member.guardian_required, true);
+    assert.match(a.body.member_token, /^ms_/);
+    // 같은 사람이 또 가입하면 막는다
+    const dup = await call('POST', '/v1/auth/signup', { body: { ...base, name: '김하늘', birth_date: '2016-03-02', nickname: '하늘별2', password: 'x12345' } });
+    assert.equal(dup.status, 409);
+    // 형제는 같은 번호로 가입. 비밀번호가 같으면 로그인 때 고르게 한다
+    const b = await call('POST', '/v1/auth/signup', { body: { ...base, gender: 'male', name: '김바다', birth_date: '2018-07-07', nickname: '바다별', password: 'sky1234' } });
+    assert.equal(b.status, 201);
+    const bad = await call('POST', '/v1/auth/login', { body: { phone: ph, password: 'wrong1' } });
+    assert.equal(bad.status, 401);
+    assert.equal(bad.body.error.code, 'LOGIN_FAILED');
+    const choose = await call('POST', '/v1/auth/login', { body: { phone: `${ph.slice(0, 3)} ${ph.slice(3, 7)} ${ph.slice(7)}`, password: 'sky1234' } });
+    assert.equal(choose.status, 200);
+    assert.equal(choose.body.choose.length, 2);
+    assert.equal(choose.body.member_token, undefined);
+    const pick = await call('POST', '/v1/auth/login', { body: { phone: ph, password: 'sky1234', member_id: b.body.member.member_id } });
+    assert.equal(pick.body.member.nickname, '바다별');
+    // 로그인한 기기와 가입한 기기 둘 다 쓸 수 있다
+    assert.equal((await call('GET', '/v1/members/me', { token: pick.body.member_token })).body.nickname, '바다별');
+    assert.equal((await call('GET', '/v1/members/me', { token: b.body.member_token })).status, 200);
+    // 비밀번호 바꾸기: 지금 비밀번호가 필요
+    assert.equal((await call('POST', '/v1/members/me/password', { token: a.body.member_token, body: { current_password: 'nope12', new_password: 'new123' } })).status, 400);
+    assert.equal((await call('POST', '/v1/members/me/password', { token: a.body.member_token, body: { current_password: 'sky1234', new_password: 'new123' } })).status, 200);
+    const one = await call('POST', '/v1/auth/login', { body: { phone: ph, password: 'new123' } });
+    assert.equal(one.body.member.nickname, '하늘별');
+    // 관리자 초기화 → 다른 기기 로그아웃, 임시 비밀번호로 들어오면 새 비밀번호를 정해야 한다
+    const adminId = crypto.randomUUID();
+    await raw`insert into auth.users (id, email) values (${adminId}, ${adminId + '@t'})`;
+    await raw`insert into admin_users (id, email, name, template_id) select ${adminId}, ${adminId + '@t'}, '테스트', id from permission_templates where name = '총관리자'`;
+    const t = await raw.begin(async (sql) => {
+      await sql`select set_config('request.jwt.claim.sub', ${adminId}, true)`;
+      const r = await sql`select api.admin_reset_member_password(${sql.json({ member_id: a.body.member.member_id })}) as r`;
+      return (r[0].r as { temp_password: string }).temp_password;
+    });
+    assert.match(t, /^[a-z2-9]{8}$/);
+    {
+      assert.equal((await call('GET', '/v1/members/me', { token: one.body.member_token })).status, 401);
+      const tl = await call('POST', '/v1/auth/login', { body: { phone: ph, password: t } });
+      assert.equal(tl.body.member.must_change_password, true);
+      const ch = await call('POST', '/v1/members/me/password', { token: tl.body.member_token, body: { new_password: 'fresh12' } });
+      assert.equal(ch.body.must_change_password, false);
+    }
+    // 로그아웃하면 그 토큰은 못 쓴다
+    assert.equal((await call('POST', '/v1/auth/logout', { token: pick.body.member_token })).status, 204);
+    assert.equal((await call('GET', '/v1/members/me', { token: pick.body.member_token })).status, 401);
+    // 탈퇴하면 로그인도 안 된다
+    await call('DELETE', '/v1/members/me', { token: b.body.member_token });
+    assert.equal((await call('POST', '/v1/auth/login', { body: { phone: ph, password: 'sky1234', member_id: b.body.member.member_id } })).status, 401);
+    // 웹앱이 부를 수 있게 CORS
+    const pre = await app.request('/v1/auth/login', { method: 'OPTIONS', headers: { Origin: 'https://x.github.io', 'Access-Control-Request-Method': 'POST', 'Access-Control-Request-Headers': 'authorization,content-type' } });
+    assert.equal(pre.headers.get('access-control-allow-origin'), '*');
+  });
+
   test('잘못된 JSON·없는 주소', async () => {
     const r = await app.request('/v1/members', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{' });
     assert.equal(r.status, 400);

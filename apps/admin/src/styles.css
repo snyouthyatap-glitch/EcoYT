@@ -331,3 +331,5 @@ button.mg-cell:active { transform: scale(0.96); }
 
 .shell-mobile .btn { min-height: 44px; }
 .shell-mobile .btn-sm { min-height: 36px; }
+.temp-pw { font-size: 32px; font-weight: 800; letter-spacing: 0.12em; font-variant-numeric: tabular-nums; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--green); padding: 8px 0; }
+.table-wrap { overflow-x: auto; border-radius: var(--r-md); box-shadow: 0 0 0 1px var(--line); }

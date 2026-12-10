@@ -12,6 +12,7 @@ const Schedules = lazy(() => import('./pages/Schedules'));
 const Stats = lazy(() => import('./pages/Stats'));
 const Groups = lazy(() => import('./pages/Groups'));
 const Settings = lazy(() => import('./pages/Settings'));
+const Members = lazy(() => import('./pages/Members'));
 
 function Protected({ children }: { children: ReactNode }) {
   const { me, loading } = useAuth();
@@ -45,6 +46,7 @@ export default function App() {
                 <Route path="schedules" element={<Need any={['schedules.view', 'schedules.manage']}><Suspense><Schedules /></Suspense></Need>} />
                 <Route path="stats" element={<Need any={['stats.view']}><Suspense><Stats /></Suspense></Need>} />
                 <Route path="groups" element={<Need any={['groups.manage']}><Suspense><Groups /></Suspense></Need>} />
+                <Route path="members" element={<Need any={['members.manage']}><Suspense><Members /></Suspense></Need>} />
                 <Route path="settings" element={<Need any={['settings.manage']}><Suspense><Settings /></Suspense></Need>} />
                 <Route path="*" element={<Home />} />
               </Route>

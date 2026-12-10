@@ -9,6 +9,7 @@ export default function Layout() {
     ['/schedules', '일정', can('schedules.view') || can('schedules.manage')],
     ['/stats', '통계', can('stats.view')],
     ['/groups', '그룹', can('groups.manage')],
+    ['/members', '회원', can('members.manage')],
     ['/settings', '설정', can('settings.manage')],
   ];
   return (

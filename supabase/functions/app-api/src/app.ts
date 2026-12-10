@@ -37,8 +37,12 @@ export function createApp(deps: Deps) {
 
   // ───────── 공통 ─────────
 
-  // 브라우저에서 부르는 건 보호자 동의 페이지뿐 (앱은 CORS와 상관없음)
-  app.use('/v1/guardian/*', cors({ origin: '*', allowMethods: ['GET', 'POST'], allowHeaders: ['Content-Type'] }));
+  // 참여자 웹앱·보호자 동의 페이지가 브라우저에서 부른다. 인증은 쿠키가 아니라 Authorization 헤더라 origin은 열어 둔다
+  app.use('/v1/*', cors({
+    origin: '*', allowMethods: ['GET', 'POST', 'PATCH', 'DELETE'],
+    allowHeaders: ['Content-Type', 'Authorization', 'X-App-Version', 'X-Platform', 'X-Device-Id', 'If-None-Match'],
+    exposeHeaders: ['ETag', 'Retry-After'], maxAge: 600,
+  }));
 
   app.onError((err, c) => {
     if (err instanceof AppError) {
@@ -91,14 +95,14 @@ export function createApp(deps: Deps) {
     const h = c.req.header('authorization');
     if (!h) return null;
     const m = /^Member (\S+)$/.exec(h);
-    if (!m) throw new AppError('MEMBER_REQUIRED', '다시 프로필을 만들어 주세요');
+    if (!m) throw new AppError('MEMBER_REQUIRED', '다시 로그인해 주세요');
     const id = await db.call<string | null>('app_member_by_token', [await sha256(m[1])]);
-    if (!id) throw new AppError('MEMBER_REQUIRED', '다시 프로필을 만들어 주세요');
+    if (!id) throw new AppError('MEMBER_REQUIRED', '다시 로그인해 주세요');
     return id;
   }
   async function requireMember(c: Context): Promise<string> {
     const id = await memberFromHeader(c);
-    if (!id) throw new AppError('MEMBER_REQUIRED', '프로필을 먼저 만들어 주세요');
+    if (!id) throw new AppError('MEMBER_REQUIRED', '로그인해 주세요');
     return id;
   }
   async function body(c: Context) {
@@ -135,6 +139,41 @@ export function createApp(deps: Deps) {
       f.nickname, f.gender, f.age, f.group_id ?? null, b.consent_version, await sha256(token),
     ]);
     return c.json({ member_id: m.member_id, member_token: token, nickname: m.nickname, guardian_required: m.guardian_required }, 201);
+  });
+
+  // §2.2a 회원가입·로그인 (연락처 + 비밀번호). 같은 연락처로 여러 명 가입할 수 있다
+  app.post('/v1/auth/signup', async (c) => {
+    await limit(c, 'signup', [[`ip:${ip(c)}`, 20, 3600]]);
+    const f = v.signupFields(await body(c));
+    const token = newToken('ms_');
+    const member = await db.call('app_signup', [f, await sha256(token)]);
+    return c.json({ member_token: token, member }, 201);
+  });
+
+  app.post('/v1/auth/login', async (c) => {
+    const b = await body(c);
+    const phone = v.phone(b.phone);
+    await limit(c, 'login', [[`ip:${ip(c)}`, 30, 600], [`phone:${phone}`, 10, 600]]);
+    if (typeof b.password !== 'string' || !b.password) throw invalid('비밀번호를 입력해 주세요', 'password');
+    const token = newToken('ms_');
+    const r = await db.call<{ member?: unknown; choose?: unknown }>('app_login',
+      [phone, b.password, v.uuid(b.member_id, 'member_id', true), await sha256(token)]);
+    if (r.choose) return c.json({ choose: r.choose });
+    return c.json({ member_token: token, member: r.member });
+  });
+
+  app.post('/v1/auth/logout', async (c) => {
+    const m = /^Member (\S+)$/.exec(c.req.header('authorization') ?? '');
+    if (m) await db.call('app_logout', [await sha256(m[1])]);
+    return c.body(null, 204);
+  });
+
+  app.post('/v1/members/me/password', async (c) => {
+    const id = await requireMember(c);
+    await limit(c, 'password', [[`member:${id}`, 10, 600]]);
+    const b = await body(c);
+    const cur = typeof b.current_password === 'string' ? b.current_password : null;
+    return c.json(await db.call('app_change_password', [id, cur, v.password(b.new_password, 'new_password')]));
   });
 
   app.get('/v1/members/me', async (c) => {

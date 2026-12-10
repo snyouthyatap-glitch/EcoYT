@@ -61,3 +61,13 @@ export type GroupImportResult = { rows: { row: number; name: string; result: 'ne
 export const importGroups = (rows: GroupImportRow[], dry_run: boolean) => rpc<GroupImportResult>('admin_import_groups', { rows, dry_run });
 export const setMission = (m: { month: string; item_id: string | null; title?: string; bonus_points?: number }) => rpc('admin_set_mission', m);
 export const setSetting = (key: string, value: unknown) => rpc('admin_set_setting', { key, value });
+
+// 회원 (센터 관리자만)
+export type MemberRow = {
+  id: string; nickname: string; name: string | null; phone: string | null; phone_owner: 'self' | 'guardian' | null;
+  gender: 'male' | 'female'; birth_date: string | null; birth_year: number | null; group_name: string | null;
+  activity_count: number; guardian_required: boolean; guardian_consent_at: string | null; must_change_password: boolean;
+  has_login: boolean; created_at: string; last_seen_at: string | null;
+};
+export const listMembers = (f: { q?: string; page: number; page_size: number }) => rpc<{ total: number; rows: MemberRow[] }>('admin_list_members', f);
+export const resetMemberPassword = (member_id: string) => rpc<{ temp_password: string }>('admin_reset_member_password', { member_id });

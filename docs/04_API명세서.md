@@ -15,8 +15,9 @@
 | 날짜 / 월 | `YYYY-MM-DD` / `YYYY-MM` |
 | ID | UUID 문자열 |
 | 무게 | 문자열이 아닌 숫자, 소수 2자리 (`2.35`) |
-| 앱 식별 헤더 | `X-App-Version`, `X-Platform`(android/ios), `X-Device-Id`(폰별 무작위 UUID) |
-| 회원 인증 | P: `Authorization: Member <회원 토큰>` / 1: `Authorization: Bearer <로그인 토큰>` |
+| 앱 식별 헤더 | `X-App-Version`, `X-Platform`(android/ios/web), `X-Device-Id`(기기·브라우저별 무작위 UUID) |
+| CORS | `/v1/*`는 모든 origin 허용 (참여자 웹앱·보호자 동의 페이지). 인증은 쿠키가 아니라 `Authorization` 헤더 |
+| 회원 인증 | `Authorization: Member <회원 토큰>`. 토큰은 가입·로그인 때 받는다 (§2.2a) |
 
 ### 1.1 오류 응답
 
@@ -96,6 +97,30 @@
 - 토큰은 이때 한 번만 준다. 서버에는 해시만.
 - 실제 버전: 이 엔드포인트 대신 로그인 후 `PUT /v1/members/me`로 같은 필드를 저장.
 
+### 2.2a 회원가입·로그인 (연락처 + 비밀번호, 수정목록 #9)
+
+같은 연락처로 여러 명이 가입할 수 있다 (형제자매가 보호자 번호를 같이 쓰는 경우). 문자 인증은 아직 없다.
+
+| 요청 | 본문 | 응답 |
+|---|---|---|
+| `POST /v1/auth/signup` | `{ name, gender, birth_date: "YYYY-MM-DD", phone, phone_owner: "self"\|"guardian", nickname, password, group_id?, consent_version }` | `201 { member_token: "ms_…", member }` |
+| `POST /v1/auth/login` | `{ phone, password, member_id? }` | `{ member_token, member }` 또는 `{ choose: [{ member_id, nickname }] }` |
+| `POST /v1/auth/logout` | `{}` (회원 토큰 헤더) | `204`. 이 토큰만 끊긴다 |
+| `POST /v1/members/me/password` | `{ current_password, new_password }` | `member`. 임시 비밀번호로 들어왔으면(`must_change_password`) `current_password` 없이 바꾼다 |
+
+| 검증 | 기준 |
+|---|---|
+| name | 한글·영문 2~20자 |
+| phone | 숫자만 남겨 `01X` + 8~9자리 |
+| password | 6~64자. 서버에는 bcrypt 해시만 |
+| 이미 가입 | 같은 연락처 + 이름 + 생년월일이 있으면 `409 ALREADY_MEMBER` |
+| 로그인 | 연락처 + 비밀번호가 맞는 회원이 한 명이면 바로 로그인. 같은 연락처·같은 비밀번호인 회원이 둘 이상일 때만 `choose`로 닉네임을 고르게 한다 (연락처만으로 닉네임 목록을 보여 주지 않는다). 틀리면 `401 LOGIN_FAILED` |
+| 비밀번호를 잊었을 때 | 센터 관리자가 `admin_reset_member_password`로 임시 비밀번호를 만들어 직접 문자로 보낸다 (§3.6) |
+| 공개 범위 | 이름·연락처는 센터 관리자(`members.manage`)만 본다. 순위·기록·강사 화면은 닉네임만 |
+
+- `member`에는 `name`, `phone`, `phone_owner`, `birth_date`, `must_change_password`, `guardian_required`가 더 들어 있다.
+- §2.2 `POST /v1/members`(프로필만 만들기)는 이전 안드로이드 앱 호환용으로 남겨 둔다.
+
 ### 2.3.1 보호자 동의 (만 14세 미만)
 
 | 요청 | 인증 | 내용 |
@@ -109,8 +134,8 @@
 | 메서드 | 내용 |
 |---|---|
 | `GET` | `{member_id, nickname, gender, birth_year, group: {id, name} | null}` |
-| `PATCH` | `nickname`, `gender`, `age`, `group_id` (null이면 소속 없음). 소속 변경 시 이전 소속에 `left_at` |
-| `DELETE` | 탈퇴 (#72). `204`. 이후 토큰 무효 |
+| `PATCH` | `nickname`, `name`, `phone`, `phone_owner`, `group_id` (null이면 소속 없음). 소속 변경 시 이전 소속에 `left_at` |
+| `DELETE` | 탈퇴 (#72). `204`. 이름·연락처·비밀번호를 지우고 모든 로그인을 끊는다 |
 
 ### 2.4 `POST /v1/uploads` — 사진 업로드 주소 (그룹 입구: 인증 없음 / 개인: 회원)
 
@@ -258,6 +283,9 @@
 |---|---|
 | 조회(`config`, `ranking`, `groups/*`, `members/me*` GET) | IP당 분당 120회 |
 | `/members` POST | IP당 시간당 30회 |
+| `/auth/signup` | IP당 시간당 20회 |
+| `/auth/login` | IP당 10분에 30회, 연락처당 10분에 10회 |
+| `/members/me/password` | 회원당 10분에 10회 |
 | `/uploads` | 기기당 분당 10회, IP당 시간당 300회 |
 | `/activities` | 기기당 분당 10회, IP당 시간당 120회 (학교 와이파이 고려) |
 
@@ -334,7 +362,8 @@
 
 | 함수 | 인자 |
 |---|---|
-| `admin_list_members` | `q`, `group_id`, `status`, `page`, `page_size` |
+| `admin_list_members` | `q`(이름·닉네임·연락처 3자리 이상), `page`, `page_size` → `{ total, rows: [{ id, name, nickname, phone, phone_owner, gender, birth_date, group_name, activity_count, must_change_password, has_login, … }] }` |
+| `admin_reset_member_password` | `member_id` → `{ temp_password }` (8자, 한 번만 보여 준다). 그 회원의 모든 로그인을 끊고, 다음 로그인 때 새 비밀번호를 정하게 한다. 작업 기록에 남김 |
 | `admin_merge_members` | `keep_id`, `merge_id` → merge 회원 기록을 keep으로 옮기고 merged 처리 (#70) |
 | `admin_withdraw_member` | `member_id`, `reason` (#72) |
 

@@ -45,7 +45,49 @@ export function memberFields(b: Obj, partial: boolean) {
     out.age = b.age;
   }
   if ('group_id' in b) out.group_id = uuid(b.group_id, 'group_id', true);
+  if (partial && 'name' in b) {
+    if (typeof b.name !== 'string' || !/^[가-힣a-zA-Z ]{2,20}$/.test(b.name.trim())) throw invalid('이름을 확인해 주세요 (한글·영문 2~20자)', 'name');
+    out.name = b.name.trim();
+  }
+  if (partial && 'phone' in b) out.phone = phone(b.phone);
+  if (partial && 'phone_owner' in b) {
+    if (b.phone_owner !== 'self' && b.phone_owner !== 'guardian') throw invalid('잘못된 값이에요', 'phone_owner');
+    out.phone_owner = b.phone_owner;
+  }
   return out;
+}
+
+// ───────── §2.2a 회원가입·로그인 ─────────
+
+const PHONE = /^01[0-9]{8,9}$/;
+const NAME = /^[가-힣a-zA-Z ]{2,20}$/;
+
+/** 연락처: 숫자만 남긴다 (010-1234-5678 → 01012345678) */
+export function phone(v: unknown, field = 'phone'): string {
+  const d = typeof v === 'string' ? v.replace(/[^0-9]/g, '') : '';
+  if (!PHONE.test(d)) throw invalid('휴대폰 번호를 확인해 주세요 (예: 010-1234-5678)', field);
+  return d;
+}
+
+export function password(v: unknown, field = 'password'): string {
+  if (typeof v !== 'string' || v.length < 6 || v.length > 64) throw invalid('비밀번호는 6자 이상이에요', field);
+  if (!/[a-zA-Z]/.test(v) && !/[0-9]/.test(v)) throw invalid('비밀번호에 영문이나 숫자를 넣어 주세요', field);
+  return v;
+}
+
+export function signupFields(b: Obj) {
+  const nick = memberFields({ nickname: b.nickname, gender: b.gender, age: 10 }, false);
+  if (typeof b.name !== 'string' || !NAME.test(b.name.trim())) throw invalid('이름을 확인해 주세요 (한글·영문 2~20자)', 'name');
+  if (typeof b.birth_date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(b.birth_date) || Number.isNaN(Date.parse(b.birth_date))) {
+    throw invalid('생년월일을 확인해 주세요', 'birth_date');
+  }
+  if (b.phone_owner != null && b.phone_owner !== 'self' && b.phone_owner !== 'guardian') throw invalid('잘못된 값이에요', 'phone_owner');
+  if (typeof b.consent_version !== 'string') throw invalid('동의가 필요해요', 'consent_version');
+  return {
+    name: b.name.trim(), gender: nick.gender, birth_date: b.birth_date, phone: phone(b.phone),
+    phone_owner: b.phone_owner ?? 'self', nickname: nick.nickname, password: password(b.password),
+    group_id: uuid(b.group_id, 'group_id', true), consent_version: b.consent_version,
+  };
 }
 
 // ───────── §2.4 사진 업로드 주소 ─────────
