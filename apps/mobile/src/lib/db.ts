@@ -40,7 +40,9 @@ export function outboxAdd(activityId: string, body: unknown): void {
   db.runSync('insert or replace into outbox (activity_id, body) values (?, ?)', activityId, JSON.stringify(body));
 }
 export function outboxDue(now: number): OutboxRow[] {
-  return db.getAllSync<OutboxRow>("select * from outbox where status = 'waiting' and next_try_at <= ?", now);
+  // 'sending'은 보내다 앱이 꺼진 줄. 사진 크기 0으로 거절된 줄(이전 버전 버그)도 다시 보낸다
+  return db.getAllSync<OutboxRow>(
+    "select * from outbox where (status in ('waiting', 'sending') or (status = 'failed' and last_error like '사진이 너무 커요%')) and next_try_at <= ?", now);
 }
 export function outboxAll(): OutboxRow[] {
   return db.getAllSync<OutboxRow>('select * from outbox');

@@ -7,6 +7,8 @@ import { getState, leavingMember, newSession, setState, useStore } from '../lib/
 import type { Group } from '../lib/types';
 import { Button, Card, Chip, Confirm, errText, Field, GroupPicker, Label, MenuRow, Screen, Sub, toast } from '../ui';
 import { formatPhone, phoneOk } from './Auth';
+import { PendingBanner, usePending } from './Outbox';
+import { flush } from '../lib/upload';
 
 export function PersonalHome() {
   const nav = useNavigate();
@@ -60,6 +62,7 @@ export function PersonalHome() {
           </span><span aria-hidden>›</span>
         </button>
       ) : null}
+      <PendingBanner />
       {failed ? <Sub>숫자를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.</Sub> : null}
       <nav className="menu">
         <MenuRow title="그룹 기록 찾기" sub={member.group ? `우리 그룹: ${member.group.name}` : '학교·단체의 기록을 찾아봐요'}
@@ -135,6 +138,11 @@ export function Guardian() {
         {expired || error ? <Button onClick={makeLink}>링크 다시 만들기</Button> : null}
       </Card>
       <Sub>보호자가 동의하면 자동으로 다음 화면으로 넘어가요.</Sub>
+      <Button kind="ghost" onClick={async () => {
+        await logout().catch(() => {});
+        leavingMember.current = true; setState({ member: null });
+        await nav('/', { replace: true }); setTimeout(() => { leavingMember.current = false; }, 300);
+      }}>다른 계정으로 로그인 (로그아웃)</Button>
     </Screen>
   );
 }
@@ -146,22 +154,31 @@ export function Settings() {
   const [nick, setNick] = useState(member.nickname);
   const [phone, setPhone] = useState(member.phone ?? '');
   const [owner, setOwner] = useState<'self' | 'guardian'>(member.phone_owner ?? 'self');
-  const [group, setGroup] = useState<Group | null>(config?.groups.find((g) => g.id === member.group?.id) ?? null);
+  // 지금 소속을 그대로 시작값으로 (운영이 끝난 그룹이라 설정 목록에 없어도 사라지지 않게)
+  const [group, setGroup] = useState<Pick<Group, 'id' | 'name'> | null>(member.group);
   const [busy, setBusy] = useState(false);
   const [ask, setAsk] = useState<'logout' | 'withdraw' | null>(null);
 
-  const changed = nick !== member.nickname || phone !== (member.phone ?? '') || owner !== (member.phone_owner ?? 'self') || (group?.id ?? null) !== (member.group?.id ?? null);
+  const patch = {
+    ...(nick !== member.nickname ? { nickname: nick } : {}),
+    ...(phone !== (member.phone ?? '') ? { phone } : {}),
+    ...(owner !== (member.phone_owner ?? 'self') ? { phone_owner: owner } : {}),
+    ...((group?.id ?? null) !== (member.group?.id ?? null) ? { group_id: group?.id ?? null } : {}),
+  };
+  const changed = Object.keys(patch).length > 0;
   const ok = /^[가-힣a-zA-Z0-9]{2,10}$/.test(nick) && phoneOk(phone);
 
   const save = async () => {
     setBusy(true);
     try {
-      const m = await updateMe({ nickname: nick, phone, phone_owner: owner, group_id: group?.id ?? null });
+      const m = await updateMe(patch);
       setState({ member: m }); toast('저장했어요');
     } catch (e) { toast(errText(e)); } finally { setBusy(false); }
   };
+  const pending = usePending().filter((r) => r.body.auth);
   const out = async (withdraw: boolean) => {
     setAsk(null);
+    await flush().catch(() => {}); // 못 보낸 내 기록이 있으면 먼저 보내 본다
     try { if (withdraw) await deleteMe(); else await logout(); } catch (e) { if (withdraw) { toast(errText(e)); return; } }
     leavingMember.current = true;
     // 진행 중인 개인 기록은 버린다 (그룹 기록은 로그인과 상관없음)
@@ -183,7 +200,11 @@ export function Settings() {
           <Chip title="내 번호" selected={owner === 'self'} onClick={() => setOwner('self')} />
           <Chip title="보호자 번호" selected={owner === 'guardian'} onClick={() => setOwner('guardian')} />
         </div>
-        <div className="field"><span>소속 그룹</span>{config ? <GroupPicker groups={config.groups} value={group} onChange={setGroup} /> : null}</div>
+        <div className="field"><span>소속 그룹</span>
+          {group && !config?.groups.some((g) => g.id === group.id)
+            ? <button type="button" className="picked" onClick={() => setGroup(null)}><b>{group.name}</b><span>바꾸기</span></button>
+            : config ? <GroupPicker groups={config.groups} value={config.groups.find((g) => g.id === group?.id) ?? null} onChange={setGroup} /> : null}
+        </div>
         <Button disabled={!changed || !ok || busy} onClick={save}>저장</Button>
         <Sub>이름·생년월일을 고쳐야 하면 센터에 말씀해 주세요.</Sub>
       </Card>
@@ -196,7 +217,9 @@ export function Settings() {
         <Sub>회원 정보는 바로 지워지고, 기록은 "탈퇴한 회원"으로 남아요.</Sub>
         <Button kind="danger" onClick={() => setAsk('withdraw')}>탈퇴하기</Button>
       </Card>
-      <Confirm open={ask === 'logout'} title="로그아웃할까요?" ok="로그아웃" onOk={() => out(false)} onCancel={() => setAsk(null)} />
+      <Confirm open={ask === 'logout'} title="로그아웃할까요?"
+        body={pending.length ? `아직 센터로 보내지 못한 내 기록이 ${pending.length}건 있어요. 로그아웃하면 다시 로그인할 때까지 보내지 않아요.` : undefined}
+        ok="로그아웃" onOk={() => out(false)} onCancel={() => setAsk(null)} />
       <Confirm open={ask === 'withdraw'} title="정말 탈퇴할까요?" body='회원 정보는 바로 지워지고, 기록은 "탈퇴한 회원"으로 남아요.' ok="탈퇴" danger
         onOk={() => out(true)} onCancel={() => setAsk(null)} />
     </Screen>

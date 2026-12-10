@@ -1,6 +1,7 @@
 // 앱 전체 상태. useSyncExternalStore로 구독하고, 작은 값은 localStorage에 남긴다 (새로고침·앱 다시 열기에도 이어짐)
 import { useSyncExternalStore } from 'react';
-import { onSignedOut } from './api';
+import { onPasswordRequired, onSignedOut } from './api';
+import { uuid } from './uuid';
 import type { AppConfig, Member, PhotoGuide, PhotoGuideMode, RoutePoint } from './types';
 
 export type GroupEntry = {
@@ -81,6 +82,7 @@ export const leavingMember = { current: false };
 
 // 다른 곳에서 비밀번호가 초기화돼 로그인이 풀리면 회원 정보를 지운다
 onSignedOut.current = () => setState({ member: null });
+onPasswordRequired.current = () => { if (state.member) setState({ member: { ...state.member, must_change_password: true } }); };
 
 // 사진 안내 문구. 서버가 목록을 안 주면 기본 두 방식
 const FALLBACK_GUIDES: PhotoGuide[] = [
@@ -100,7 +102,7 @@ export const guideMode = (): PhotoGuideMode => state.config?.rules.photo_guide_m
 
 export function newSession(entry: GroupEntry | PersonalEntry): PloggingSession {
   return {
-    client_activity_id: crypto.randomUUID(), entry, started_at: '', ended_at: null, counts: {},
+    client_activity_id: uuid(), entry, started_at: '', ended_at: null, counts: {},
     location_denied: false, photos: [], photo_guide_mode: guideMode(), distance_m: 0,
   };
 }

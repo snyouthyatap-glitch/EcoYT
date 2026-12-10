@@ -11,6 +11,7 @@ import { Guardian, PersonalHome, Settings } from './pages/Personal';
 import { PlogFinish, PlogResult, PlogRun, PlogStart } from './pages/Plogging';
 import { GroupRecordsPage, MyRecordsPage, RankingPage } from './pages/Records';
 import { Zero } from './pages/Zero';
+import { OutboxPage } from './pages/Outbox';
 import { Toaster } from './ui';
 
 function Root() {
@@ -42,6 +43,7 @@ const router = createHashRouter([{
     { path: '/plog/result', element: <PlogResult /> },
     { path: '/records/group', element: <GroupRecordsPage /> },
     { path: '/ranking', element: <RankingPage /> },
+    { path: '/outbox', element: <OutboxPage /> },
     { element: <MemberOnly allow="password" />, children: [{ path: '/password', element: <ChangePassword /> }] },
     { element: <MemberOnly allow="guardian" />, children: [{ path: '/guardian', element: <Guardian /> }] },
     { element: <MemberOnly />, children: [

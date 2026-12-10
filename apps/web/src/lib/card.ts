@@ -88,7 +88,11 @@ function dot(g: CanvasRenderingContext2D, x: number, y: number, fill: string, st
   g.beginPath(); g.arc(x, y, 14, 0, Math.PI * 2); g.fillStyle = fill; g.fill(); g.lineWidth = 6; g.strokeStyle = stroke; g.stroke();
 }
 function round(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
-  g.beginPath(); g.roundRect(x, y, w, h, r);
+  g.beginPath();
+  if (typeof g.roundRect === 'function') { g.roundRect(x, y, w, h, r); return; }
+  // roundRect가 없는 브라우저(iOS 16 미만)
+  g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r);
+  g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
 }
 function fit(g: CanvasRenderingContext2D, t: string, max: number) {
   if (g.measureText(t).width <= max) return t;

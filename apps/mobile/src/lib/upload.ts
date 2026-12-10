@@ -47,15 +47,16 @@ export async function flush(): Promise<void> {
 
 async function send(activityId: string, body: OutboxBody): Promise<void> {
   if (isMock) { await new Promise((r) => setTimeout(r, 600)); return; }
-  let photos: { path: string; taken_at: string }[] = [];
+  const photos: { path: string; taken_at: string }[] = [];
   if (body.photos.length) {
-    const slots = await requestUploads(activityId, body.photos.map((p) => ({ local_id: p.local_id, bytes: p.bytes })), body.auth);
+    // 서버는 사진 크기(1바이트~1MB)를 미리 받는다. 파일을 먼저 읽어 크기를 잰다
+    const files = await Promise.all(body.photos.map(async (p) => (await fetch(p.uri)).blob()));
+    const slots = await requestUploads(activityId, body.photos.map((p, i) => ({ local_id: p.local_id, bytes: files[i].size })), body.auth);
     for (const slot of slots.photos) {
-      const local = body.photos.find((p) => p.local_id === slot.local_id)!;
-      const file = await (await fetch(local.uri)).blob();
-      const res = await fetch(slot.upload_url, { method: slot.method, headers: slot.headers, body: file });
+      const i = body.photos.findIndex((p) => p.local_id === slot.local_id);
+      const res = await fetch(slot.upload_url, { method: slot.method, headers: slot.headers, body: files[i] });
       if (!res.ok) throw new Error('사진을 보내지 못했어요');
-      photos.push({ path: slot.path, taken_at: local.taken_at });
+      photos.push({ path: slot.path, taken_at: body.photos[i].taken_at });
     }
   }
   await submitActivity({ ...body.payload, photos }, body.auth);

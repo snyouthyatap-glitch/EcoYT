@@ -70,4 +70,4 @@ export type MemberRow = {
   has_login: boolean; created_at: string; last_seen_at: string | null;
 };
 export const listMembers = (f: { q?: string; page: number; page_size: number }) => rpc<{ total: number; rows: MemberRow[] }>('admin_list_members', f);
-export const resetMemberPassword = (member_id: string) => rpc<{ temp_password: string }>('admin_reset_member_password', { member_id });
+export const resetMemberPassword = (member_id: string) => rpc<{ temp_password: string; expires_at: string }>('admin_reset_member_password', { member_id });

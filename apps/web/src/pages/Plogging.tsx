@@ -5,9 +5,11 @@ import { CameraInput, StoredPhoto } from '../components/Photo';
 import { Route } from '../components/Route';
 import { comparisonText, formatKm, ploggingCarbonKg } from '../lib/carbon';
 import { drawCard, shareOrSave } from '../lib/card';
+import { localDate } from '../lib/date';
 import { downsample, gapCount, totalDistance } from '../lib/geo';
 import { layoutGrid } from '../lib/grid';
-import { idbDelete, idbPut } from '../lib/idb';
+import { deletePhoto, putPhoto } from '../lib/photos';
+import { uuid } from '../lib/uuid';
 import { shrinkPhoto } from '../lib/image';
 import { askLocation, startTracking, stopTracking } from '../lib/location';
 import { findGuide, getState, setState, updateSession, useStore } from '../lib/store';
@@ -108,10 +110,13 @@ export function PlogRun() {
   const who = session.entry.type === 'group'
     ? `${session.entry.subgroup_name ?? session.entry.group_name} · 남${session.entry.male} 여${session.entry.female}`
     : member?.nickname ?? '';
+  // 서버는 최대 시간을 넘는 기록을 받지 않는다. 창을 켜 둔 채 잊었다면 최대 시간에서 끝낸 것으로
+  const maxEnd = new Date(session.started_at).getTime() + config.rules.max_hours * 3600000;
+  const overtime = Date.now() > maxEnd;
   const finish = () => {
     setAsk(false);
     stopTracking();
-    updateSession((s) => ({ ...s, ended_at: new Date().toISOString() }));
+    updateSession((s) => ({ ...s, ended_at: new Date(Math.min(Date.now(), maxEnd)).toISOString() }));
     nav('/plog/finish', { replace: true });
   };
 
@@ -127,7 +132,8 @@ export function PlogRun() {
       <div className="run-map">
         <Route points={points} emptyText={session.location_denied ? '' : '걸으면 경로가 그려져요'} />
         <div className="banner">
-          {session.location_denied ? <div className="notice warn">위치 없이 기록 중이에요</div>
+          {overtime ? <div className="notice warn">{config.rules.max_hours}시간이 넘었어요. 끝내기를 누르면 {config.rules.max_hours}시간까지만 기록돼요</div>
+            : session.location_denied ? <div className="notice warn">위치 없이 기록 중이에요</div>
             : hidden ? <div className="notice warn" onClick={() => setHidden(false)}>화면이 꺼진 동안의 경로는 빠졌어요. 화면을 켜 두세요</div> : null}
         </div>
       </div>
@@ -179,18 +185,20 @@ export function PlogFinish() {
     setBusy(true);
     try {
       const blob = await shrinkPhoto(f);
-      const id = crypto.randomUUID();
-      await idbPut('photos', id, blob);
+      const id = uuid();
+      await putPhoto(id, blob);
       updateSession((s) => ({ ...s, photos: [...s.photos, { id, taken_at: new Date().toISOString() }] }));
     } catch (e) { toast(errText(e, '사진을 저장하지 못했어요')); } finally { setBusy(false); }
   };
-  const removePhoto = (id: string) => { void idbDelete('photos', id); updateSession((s) => ({ ...s, photos: s.photos.filter((p) => p.id !== id) })); };
+  const removePhoto = (id: string) => { void deletePhoto(id); updateSession((s) => ({ ...s, photos: s.photos.filter((p) => p.id !== id) })); };
 
   const complete = async () => {
     const s = getState().session;
     if (!s) return;
     setBusy(true);
-    const pts = s.location_denied ? [] : getState().points;
+    // 끝낸 시각 뒤의 점은 뺀다 (최대 시간에서 끊었을 때)
+    const endMs = new Date(s.ended_at ?? Date.now()).getTime();
+    const pts = s.location_denied ? [] : getState().points.filter((p) => p[2] * 1000 <= endMs);
     const distance = totalDistance(pts);
     const entry = s.entry;
     const payload = {
@@ -213,6 +221,7 @@ export function PlogFinish() {
     try {
       await enqueue(s.client_activity_id, {
         auth: entry.type === 'personal',
+        member_id: entry.type === 'personal' ? getState().member?.member_id ?? null : null,
         photos: s.photos.map((p, i) => ({ local_id: `p${i + 1}`, photo_id: p.id, taken_at: p.taken_at, bytes: 0 })),
         payload,
       });
@@ -298,7 +307,7 @@ export function PlogResult() {
     setBusy(true);
     try {
       const blob = await drawCard({ who, date, points: r.points, stats, cats, compare: compare ? `${compare} 지구를 지켰어요` : null });
-      const res = await shareOrSave(blob, `지구롭게_${r.finished_at.slice(0, 10)}.png`);
+      const res = await shareOrSave(blob, `지구롭게_${localDate(new Date(r.finished_at))}.png`);
       if (res === 'saved') toast('인증 카드를 내려받았어요');
     } catch (e) { toast(errText(e)); } finally { setBusy(false); }
   };

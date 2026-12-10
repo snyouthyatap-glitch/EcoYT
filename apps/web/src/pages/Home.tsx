@@ -3,6 +3,7 @@ import { Navigate, useNavigate } from 'react-router';
 import { APP_VERSION } from '../lib/api';
 import { useStore } from '../lib/store';
 import { Button } from '../ui';
+import { PendingBanner } from './Outbox';
 
 export function Home() {
   const nav = useNavigate();
@@ -18,6 +19,7 @@ export function Home() {
         <p className="sub" style={{ fontSize: 16 }}>걸으며 줍고, 데이터로 지구를 지켜요</p>
       </div>
       <div className="home-actions">
+        <PendingBanner />
         <Button onClick={() => nav('/howto?next=group')}>그룹으로 참여</Button>
         <p className="sub">학교·단체 수업에서 조별로 플로깅해요. 시작 전에 사용법을 보여 드려요</p>
         <Button kind="secondary" style={{ marginTop: 12 }} onClick={() => nav(member ? '/me' : '/login')}>개인으로 참여</Button>

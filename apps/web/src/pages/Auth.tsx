@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { ApiError, changePassword, login, signup } from '../lib/api';
+import { localDate } from '../lib/date';
 import { setState, useStore } from '../lib/store';
 import type { Group, Member } from '../lib/types';
 import { Button, Card, Check, Chip, errText, Field, GroupPicker, Password, Screen, Sub, toast } from '../ui';
@@ -100,7 +101,7 @@ export function Signup() {
   const set = (p: Partial<typeof f>) => setF((x) => ({ ...x, ...p }));
   if (!config) return <Screen title="회원가입"><Sub>불러오는 중…</Sub></Screen>;
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localDate();
   const age = f.birth ? ageOf(f.birth) : null;
   const birthOk = !!f.birth && f.birth <= today && age !== null && age >= 3 && age <= 110;
   const v = {

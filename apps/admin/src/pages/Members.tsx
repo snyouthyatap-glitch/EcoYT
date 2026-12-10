@@ -82,7 +82,7 @@ function ResetDialog({ member, onClose }: { member: MemberRow; onClose: () => vo
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [copied, setCopied] = useState(false);
-  const message = temp ? `[지구롭게] ${member.nickname}님의 임시 비밀번호는 ${temp} 입니다. 로그인하면 새 비밀번호를 정해 주세요.` : '';
+  const message = temp ? `[지구롭게] ${member.nickname}님의 임시 비밀번호는 ${temp} 입니다. 로그인하면 새 비밀번호를 정해 주세요. (3일 안에 로그인해 주세요)` : '';
 
   const reset = async () => {
     setBusy(true); setError(null);
@@ -99,7 +99,7 @@ function ResetDialog({ member, onClose }: { member: MemberRow; onClose: () => vo
       {!temp ? (
         <>
           <p><b>{member.name ?? member.nickname}</b> ({member.nickname}, {phoneText(member.phone)}) 회원의 비밀번호를 초기화할까요?</p>
-          <p className="muted small">임시 비밀번호가 만들어지고, 이 회원의 모든 기기에서 로그아웃돼요. 임시 비밀번호로 로그인하면 새 비밀번호를 정하게 돼요.</p>
+          <p className="muted small">임시 비밀번호가 만들어지고, 이 회원의 모든 기기에서 로그아웃돼요. 임시 비밀번호는 3일 동안 쓸 수 있고, 로그인하면 새 비밀번호를 정하게 돼요.</p>
         </>
       ) : (
         <>

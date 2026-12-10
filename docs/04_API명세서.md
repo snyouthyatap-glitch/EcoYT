@@ -15,7 +15,7 @@
 | 날짜 / 월 | `YYYY-MM-DD` / `YYYY-MM` |
 | ID | UUID 문자열 |
 | 무게 | 문자열이 아닌 숫자, 소수 2자리 (`2.35`) |
-| 앱 식별 헤더 | `X-App-Version`, `X-Platform`(android/ios/web), `X-Device-Id`(기기·브라우저별 무작위 UUID) |
+| 앱 식별 헤더 | `X-App-Version`, `X-Platform`(android/ios/web — 기록의 platform에 저장. web은 버전 확인 안 함), `X-Device-Id`(기기·브라우저별 무작위 UUID) |
 | CORS | `/v1/*`는 모든 origin 허용 (참여자 웹앱·보호자 동의 페이지). 인증은 쿠키가 아니라 `Authorization` 헤더 |
 | 회원 인증 | `Authorization: Member <회원 토큰>`. 토큰은 가입·로그인 때 받는다 (§2.2a) |
 
@@ -29,10 +29,13 @@
 |---|---|---|
 | 400 | `VALIDATION_FAILED` | 잘못된 값. 재시도 안 함 |
 | 403 | `GUARDIAN_CONSENT_PENDING` | 만 14세 미만인데 보호자 동의 전. 보호자 동의 화면으로 |
-| 401 | `MEMBER_REQUIRED` | 회원 토큰 없음·무효(탈퇴). 프로필 다시 만들기 |
+| 401 | `MEMBER_REQUIRED` | 회원 토큰 없음·무효(탈퇴·로그아웃·비밀번호 초기화). 다시 로그인 |
+| 401 | `LOGIN_FAILED` | 연락처나 비밀번호가 틀림 (어느 쪽인지 알려 주지 않는다) |
+| 403 | `PASSWORD_CHANGE_REQUIRED` | 임시 비밀번호로 로그인함. 새 비밀번호 화면으로 |
+| 409 | `ALREADY_MEMBER` | 같은 연락처·이름·생년월일로 이미 가입함. 로그인으로 |
 | 404 | `GROUP_NOT_FOUND` | 그룹·하위 그룹 없음. 설정 다시 받고 다시 고르게 |
 | 409 | `PHOTO_MISSING` | 사진 업로드 안 끝남. 사진부터 다시 |
-| 409 | `DAILY_LIMIT` | 제로 레시피 하루 횟수 초과 |
+| 409 | `DAILY_LIMIT` | 제로 레시피 하루 횟수 초과. 재시도 안 함 |
 | 426 | `UPGRADE_REQUIRED` | 앱 버전 낮음 |
 | 429 | `RATE_LIMITED` | `Retry-After` 초 뒤 재시도 |
 | 5xx | `SERVER_ERROR` | 나중에 재시도 |
@@ -112,10 +115,13 @@
 |---|---|
 | name | 한글·영문 2~20자 |
 | phone | 숫자만 남겨 `01X` + 8~9자리 |
-| password | 6~64자. 서버에는 bcrypt 해시만 |
+| password | 6~64자, 72바이트 이하(bcrypt 한계). 서버에는 bcrypt 해시만 |
 | 이미 가입 | 같은 연락처 + 이름 + 생년월일이 있으면 `409 ALREADY_MEMBER` |
 | 로그인 | 연락처 + 비밀번호가 맞는 회원이 한 명이면 바로 로그인. 같은 연락처·같은 비밀번호인 회원이 둘 이상일 때만 `choose`로 닉네임을 고르게 한다 (연락처만으로 닉네임 목록을 보여 주지 않는다). 틀리면 `401 LOGIN_FAILED` |
-| 비밀번호를 잊었을 때 | 센터 관리자가 `admin_reset_member_password`로 임시 비밀번호를 만들어 직접 문자로 보낸다 (§3.6) |
+| 비밀번호를 잊었을 때 | 센터 관리자가 `admin_reset_member_password`로 임시 비밀번호를 만들어 직접 문자로 보낸다 (§3.6). 임시 비밀번호는 3일 동안만 로그인할 수 있다 |
+| 임시 비밀번호 상태 | 새 비밀번호를 정하기 전에는 `GET /v1/members/me`, `POST /v1/members/me/password`, 로그아웃만 된다. 나머지는 `403 PASSWORD_CHANGE_REQUIRED` |
+| 로그인 유지 | 기기(토큰)마다 따로. 180일 동안 안 쓰면 끊긴다. 비밀번호를 바꾸면 지금 기기만 남고, 관리자가 초기화하면 모두 끊긴다 |
+| 응답 시간 | 없는 번호도 비밀번호 확인 한 번만큼 시간을 써서, 가입 여부가 드러나지 않게 한다 |
 | 공개 범위 | 이름·연락처는 센터 관리자(`members.manage`)만 본다. 순위·기록·강사 화면은 닉네임만 |
 
 - `member`에는 `name`, `phone`, `phone_owner`, `birth_date`, `must_change_password`, `guardian_required`가 더 들어 있다.
@@ -284,7 +290,7 @@
 | 조회(`config`, `ranking`, `groups/*`, `members/me*` GET) | IP당 분당 120회 |
 | `/members` POST | IP당 시간당 30회 |
 | `/auth/signup` | IP당 시간당 20회 |
-| `/auth/login` | IP당 10분에 30회, 연락처당 10분에 10회 |
+| `/auth/login` | IP당 10분에 30회, 연락처+IP당 10분에 10회, 연락처당 시간당 60회 |
 | `/members/me/password` | 회원당 10분에 10회 |
 | `/uploads` | 기기당 분당 10회, IP당 시간당 300회 |
 | `/activities` | 기기당 분당 10회, IP당 시간당 120회 (학교 와이파이 고려) |
@@ -363,7 +369,7 @@
 | 함수 | 인자 |
 |---|---|
 | `admin_list_members` | `q`(이름·닉네임·연락처 3자리 이상), `page`, `page_size` → `{ total, rows: [{ id, name, nickname, phone, phone_owner, gender, birth_date, group_name, activity_count, must_change_password, has_login, … }] }` |
-| `admin_reset_member_password` | `member_id` → `{ temp_password }` (8자, 한 번만 보여 준다). 그 회원의 모든 로그인을 끊고, 다음 로그인 때 새 비밀번호를 정하게 한다. 작업 기록에 남김 |
+| `admin_reset_member_password` | `member_id` → `{ temp_password, expires_at }` (8자, 한 번만 보여 준다, 3일 유효). 예전 앱 토큰까지 그 회원의 모든 로그인을 끊고, 다음 로그인 때 새 비밀번호를 정하게 한다. 작업 기록에 남김 |
 | `admin_merge_members` | `keep_id`, `merge_id` → merge 회원 기록을 keep으로 옮기고 merged 처리 (#70) |
 | `admin_withdraw_member` | `member_id`, `reason` (#72) |
 

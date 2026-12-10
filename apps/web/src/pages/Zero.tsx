@@ -2,9 +2,10 @@
 import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { CameraInput, StoredPhoto } from '../components/Photo';
-import { idbDelete, idbPut } from '../lib/idb';
+import { deletePhoto, putPhoto } from '../lib/photos';
+import { uuid } from '../lib/uuid';
 import { shrinkPhoto } from '../lib/image';
-import { useStore } from '../lib/store';
+import { getState, useStore } from '../lib/store';
 import type { ZeroItem } from '../lib/types';
 import { enqueue } from '../lib/upload';
 import { Button, Card, errText, Label, Screen, Sheet, Sub, toast } from '../ui';
@@ -39,9 +40,9 @@ export function Zero() {
     setBusy(true);
     try {
       const blob = await shrinkPhoto(f);
-      const id = crypto.randomUUID();
-      await idbPut('photos', id, blob);
-      if (shot) void idbDelete('photos', shot.id);
+      const id = uuid();
+      await putPhoto(id, blob);
+      if (shot) void deletePhoto(shot.id);
       setShot({ id, taken_at: new Date().toISOString() });
     } catch (e) { toast(errText(e, '사진을 저장하지 못했어요')); } finally { setBusy(false); }
   };
@@ -49,11 +50,12 @@ export function Zero() {
   const submit = async () => {
     if (!item || !shot) return;
     setBusy(true);
-    const id = crypto.randomUUID();
+    const id = uuid();
     const now = new Date().toISOString();
     try {
       await enqueue(id, {
         auth: true,
+        member_id: getState().member?.member_id ?? null,
         photos: [{ local_id: 'p1', photo_id: shot.id, taken_at: shot.taken_at, bytes: 0 }],
         payload: { client_activity_id: id, activity_type: 'zero_recipe', entry: { type: 'personal' }, zero_recipe_item_id: item.id,
           note: note.trim() || null, started_at: now, ended_at: now, consent_version: config.consent.version },
@@ -71,7 +73,7 @@ export function Zero() {
         <div className="zero-items">
           {items.map((it) => (
             <button type="button" key={it.id} className={`zero-item${item?.id === it.id ? ' on' : ''}`} aria-pressed={item?.id === it.id}
-              onClick={() => { setItem(it); if (shot) { void idbDelete('photos', shot.id); setShot(null); } }}>
+              onClick={() => { setItem(it); if (shot) { void deletePhoto(shot.id); setShot(null); } }}>
               <b>{it.name}</b><small className="num">{it.points}점{bonus(it) ? ` +${bonus(it)}` : ''}</small>
             </button>
           ))}

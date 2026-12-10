@@ -79,6 +79,7 @@ export function createApp(deps: Deps) {
   // 앱 버전 확인 (설정 받기는 버전과 상관없이 허용: 업데이트 안내를 보여줘야 하므로)
   app.use('/v1/*', async (c, next) => {
     if (c.req.path === '/v1/config') return next();
+    if (c.req.header('x-platform') === 'web') return next(); // 웹앱은 열 때마다 최신이라 버전 확인이 필요 없다
     const ver = c.req.header('x-app-version');
     const platform = c.req.header('x-platform') === 'ios' ? 'ios' : 'android';
     if (ver) {
@@ -91,14 +92,20 @@ export function createApp(deps: Deps) {
     return next();
   });
 
+  // 임시 비밀번호로 들어온 회원은 새 비밀번호를 정하기 전까지 이 요청만 쓸 수 있다
+  const TEMP_OK = new Set(['/v1/members/me/password', '/v1/auth/logout', '/v1/config']);
   async function memberFromHeader(c: Context): Promise<string | null> {
     const h = c.req.header('authorization');
     if (!h) return null;
     const m = /^Member (\S+)$/.exec(h);
     if (!m) throw new AppError('MEMBER_REQUIRED', '다시 로그인해 주세요');
-    const id = await db.call<string | null>('app_member_by_token', [await sha256(m[1])]);
-    if (!id) throw new AppError('MEMBER_REQUIRED', '다시 로그인해 주세요');
-    return id;
+    const r = await db.call<{ member_id: string; must_change_password: boolean } | null>('app_member_auth', [await sha256(m[1])]);
+    if (!r) throw new AppError('MEMBER_REQUIRED', '다시 로그인해 주세요');
+    const readMe = c.req.method === 'GET' && c.req.path === '/v1/members/me';
+    if (r.must_change_password && !TEMP_OK.has(c.req.path) && !readMe) {
+      throw new AppError('PASSWORD_CHANGE_REQUIRED', '새 비밀번호를 먼저 정해 주세요');
+    }
+    return r.member_id;
   }
   async function requireMember(c: Context): Promise<string> {
     const id = await memberFromHeader(c);
@@ -153,7 +160,8 @@ export function createApp(deps: Deps) {
   app.post('/v1/auth/login', async (c) => {
     const b = await body(c);
     const phone = v.phone(b.phone);
-    await limit(c, 'login', [[`ip:${ip(c)}`, 30, 600], [`phone:${phone}`, 10, 600]]);
+    // 번호만으로 막으면 남이 그 번호를 일부러 잠글 수 있어 번호+IP로 막고, 번호 전체는 넉넉하게
+    await limit(c, 'login', [[`ip:${ip(c)}`, 30, 600], [`phone:${phone}:${ip(c)}`, 10, 600], [`phone:${phone}`, 60, 3600]]);
     if (typeof b.password !== 'string' || !b.password) throw invalid('비밀번호를 입력해 주세요', 'password');
     const token = newToken('ms_');
     const r = await db.call<{ member?: unknown; choose?: unknown }>('app_login',
@@ -173,7 +181,8 @@ export function createApp(deps: Deps) {
     await limit(c, 'password', [[`member:${id}`, 10, 600]]);
     const b = await body(c);
     const cur = typeof b.current_password === 'string' ? b.current_password : null;
-    return c.json(await db.call('app_change_password', [id, cur, v.password(b.new_password, 'new_password')]));
+    const token = /^Member (\S+)$/.exec(c.req.header('authorization') ?? '')![1];
+    return c.json(await db.call('app_change_password', [id, cur, v.password(b.new_password, 'new_password'), await sha256(token)]));
   });
 
   app.get('/v1/members/me', async (c) => {
@@ -287,7 +296,7 @@ export function createApp(deps: Deps) {
     const meta = {
       distance_m_server: a.type === 'plogging' && a.route.length > 1 ? serverDistance(a.route) : null,
       app_version: c.req.header('x-app-version') ?? null,
-      platform: c.req.header('x-platform') === 'ios' ? 'ios' : c.req.header('x-platform') === 'android' ? 'android' : null,
+      platform: ['ios', 'android', 'web'].includes(c.req.header('x-platform') ?? '') ? c.req.header('x-platform') : null,
       device_hash: device(c) ? (await sha256(device(c))).slice(0, 32) : null,
     };
     const r = await db.call<{ activity_id: string; created: boolean; status: string; summary?: unknown }>(

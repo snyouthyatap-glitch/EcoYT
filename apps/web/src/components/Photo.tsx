@@ -1,13 +1,13 @@
 // IndexedDB에 둔 사진을 화면에 보여 준다
 import { useEffect, useState } from 'react';
-import { idbGet } from '../lib/idb';
+import { getPhoto } from '../lib/photos';
 
 export function StoredPhoto({ id, className, alt = '찍은 사진' }: { id: string; className: string; alt?: string }) {
   const [url, setUrl] = useState<string | null>(null);
   useEffect(() => {
     let u: string | null = null;
     let alive = true;
-    idbGet<Blob>('photos', id).then((b) => { if (b && alive) { u = URL.createObjectURL(b); setUrl(u); } }).catch(() => {});
+    getPhoto(id).then((b) => { if (b && alive) { u = URL.createObjectURL(b); setUrl(u); } }).catch(() => {});
     return () => { alive = false; if (u) URL.revokeObjectURL(u); };
   }, [id]);
   return url ? <img src={url} className={className} alt={alt} /> : <div className={className} aria-hidden />;

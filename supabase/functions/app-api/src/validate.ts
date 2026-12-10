@@ -70,7 +70,9 @@ export function phone(v: unknown, field = 'phone'): string {
 }
 
 export function password(v: unknown, field = 'password'): string {
-  if (typeof v !== 'string' || v.length < 6 || v.length > 64) throw invalid('비밀번호는 6자 이상이에요', field);
+  if (typeof v !== 'string' || v.length < 6) throw invalid('비밀번호는 6자 이상이에요', field);
+  // bcrypt는 72바이트까지만 본다 (한글은 한 글자에 3바이트)
+  if (v.length > 64 || new TextEncoder().encode(v).length > 72) throw invalid('비밀번호가 너무 길어요', field);
   if (!/[a-zA-Z]/.test(v) && !/[0-9]/.test(v)) throw invalid('비밀번호에 영문이나 숫자를 넣어 주세요', field);
   return v;
 }

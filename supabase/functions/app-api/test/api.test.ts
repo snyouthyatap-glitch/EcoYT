@@ -9,6 +9,7 @@ import { postgresDb, type Db } from '../src/adapters/db.ts';
 import { memoryStorage } from '../src/adapters/storage.ts';
 import { createApp } from '../src/app.ts';
 import { jpeg } from './jpeg.ts';
+import { sha256 } from '../src/token.ts';
 
 const DB_URL = process.env.TEST_DB_URL;
 const skip = !DB_URL && 'TEST_DB_URL이 없어서 건너뜀';
@@ -304,6 +305,8 @@ describe('App API', { skip }, () => {
     const bad = await call('POST', '/v1/auth/login', { body: { phone: ph, password: 'wrong1' } });
     assert.equal(bad.status, 401);
     assert.equal(bad.body.error.code, 'LOGIN_FAILED');
+    assert.equal(bad.body.choose, undefined);
+    assert.equal((await call('POST', '/v1/auth/login', { body: { phone: '01000000001', password: 'sky1234' } })).status, 401);
     const choose = await call('POST', '/v1/auth/login', { body: { phone: `${ph.slice(0, 3)} ${ph.slice(3, 7)} ${ph.slice(7)}`, password: 'sky1234' } });
     assert.equal(choose.status, 200);
     assert.equal(choose.body.choose.length, 2);
@@ -318,6 +321,16 @@ describe('App API', { skip }, () => {
     assert.equal((await call('POST', '/v1/members/me/password', { token: a.body.member_token, body: { current_password: 'sky1234', new_password: 'new123' } })).status, 200);
     const one = await call('POST', '/v1/auth/login', { body: { phone: ph, password: 'new123' } });
     assert.equal(one.body.member.nickname, '하늘별');
+    // 비밀번호가 다른 형제를 member_id로 골라도 안 된다
+    assert.equal((await call('POST', '/v1/auth/login', { body: { phone: ph, password: 'new123', member_id: b.body.member.member_id } })).status, 401);
+    // 비밀번호를 바꾸면 지금 기기만 남고 다른 기기 로그인은 끊긴다
+    const two = await call('POST', '/v1/auth/login', { body: { phone: ph, password: 'new123' } });
+    assert.equal((await call('POST', '/v1/members/me/password', { token: one.body.member_token, body: { current_password: 'new123', new_password: 'new456' } })).status, 200);
+    assert.equal((await call('GET', '/v1/members/me', { token: two.body.member_token })).status, 401);
+    assert.equal((await call('GET', '/v1/members/me', { token: one.body.member_token })).status, 200);
+    // 예전 앱 토큰도 초기화 때 끊겨야 한다
+    await raw`update members set token_hash = ${await sha256('mt_legacy_test')} where id = ${a.body.member.member_id}`;
+    assert.equal((await call('GET', '/v1/members/me', { token: 'mt_legacy_test' })).status, 200);
     // 관리자 초기화 → 다른 기기 로그아웃, 임시 비밀번호로 들어오면 새 비밀번호를 정해야 한다
     const adminId = crypto.randomUUID();
     await raw`insert into auth.users (id, email) values (${adminId}, ${adminId + '@t'})`;
@@ -330,8 +343,18 @@ describe('App API', { skip }, () => {
     assert.match(t, /^[a-z2-9]{8}$/);
     {
       assert.equal((await call('GET', '/v1/members/me', { token: one.body.member_token })).status, 401);
+      assert.equal((await call('GET', '/v1/members/me', { token: 'mt_legacy_test' })).status, 401);
       const tl = await call('POST', '/v1/auth/login', { body: { phone: ph, password: t } });
       assert.equal(tl.body.member.must_change_password, true);
+      // 새 비밀번호를 정하기 전에는 다른 요청을 막는다
+      const blocked = await call('GET', '/v1/members/me/dashboard', { token: tl.body.member_token });
+      assert.equal(blocked.status, 403);
+      assert.equal(blocked.body.error.code, 'PASSWORD_CHANGE_REQUIRED');
+      assert.equal((await call('GET', '/v1/members/me', { token: tl.body.member_token })).status, 200);
+      // 3일이 지난 임시 비밀번호로는 로그인할 수 없다
+      await raw`update members set temp_password_until = now() - interval '1 minute' where id = ${a.body.member.member_id}`;
+      assert.equal((await call('POST', '/v1/auth/login', { body: { phone: ph, password: t } })).status, 401);
+      await raw`update members set temp_password_until = now() + interval '1 day' where id = ${a.body.member.member_id}`;
       const ch = await call('POST', '/v1/members/me/password', { token: tl.body.member_token, body: { new_password: 'fresh12' } });
       assert.equal(ch.body.must_change_password, false);
     }

@@ -1,4 +1,5 @@
 // App API 클라이언트 (docs/04_API명세서.md §2). 서버 주소는 이 파일 한 곳에서만 쓴다.
+import { uuid } from './uuid';
 import type { AppConfig, Member } from './types';
 
 const API_URL: string = import.meta.env.VITE_API_URL || 'https://ynkqpjslnwimeycjfctl.supabase.co/functions/v1/app-api';
@@ -9,7 +10,7 @@ const DEVICE_KEY = 'jg.device_id';
 // 브라우저마다 무작위 ID (요청 제한용, 개인 식별 안 함)
 function deviceId() {
   let id = localStorage.getItem(DEVICE_KEY);
-  if (!id) { id = crypto.randomUUID(); localStorage.setItem(DEVICE_KEY, id); }
+  if (!id) { id = uuid(); localStorage.setItem(DEVICE_KEY, id); }
   return id;
 }
 
@@ -25,6 +26,8 @@ export class ApiError extends Error {
 
 /** 로그인이 풀렸을 때(다른 곳에서 비밀번호 초기화 등) 앱 상태를 비우는 곳. store.ts가 채운다 */
 export const onSignedOut: { current: () => void } = { current: () => {} };
+/** 임시 비밀번호로 들어와 새 비밀번호를 정해야 할 때. store.ts가 채운다 */
+export const onPasswordRequired: { current: () => void } = { current: () => {} };
 
 async function request<T>(path: string, init: RequestInit & { auth?: boolean } = {}): Promise<T> {
   const headers: Record<string, string> = {
@@ -46,6 +49,7 @@ async function request<T>(path: string, init: RequestInit & { auth?: boolean } =
   if (!res.ok) {
     const e = body?.error ?? {};
     if (res.status === 401 && token && e.code === 'MEMBER_REQUIRED') { setToken(null); onSignedOut.current(); }
+    if (token && e.code === 'PASSWORD_CHANGE_REQUIRED') onPasswordRequired.current();
     throw new ApiError(res.status, e.code ?? 'SERVER_ERROR', e.message ?? '잠시 후 다시 해 주세요', e.details?.field);
   }
   return body as T;
