@@ -23,17 +23,25 @@ export function Route({ points, emptyText }: { points: RoutePoint[]; emptyText?:
     if (!cv || !has || !w || !h) return;
     let stale = false;
     const dpr = Math.min(window.devicePixelRatio || 1, 3);
-    // 조각을 다 받을 때까지 화면 그림을 지우지 않도록 따로 그린 뒤 한 번에 옮긴다
-    const off = document.createElement('canvas');
-    off.width = w * dpr; off.height = h * dpr;
-    const g = off.getContext('2d')!;
-    g.scale(dpr, dpr);
-    g.fillStyle = '#E5F0E8'; g.fillRect(0, 0, w, h);
-    void drawMap(g, points, 0, 0, w, h, 5).then(() => {
+    const paint = (src: HTMLCanvasElement) => {
       if (stale) return;
-      cv.width = off.width; cv.height = off.height;
-      cv.getContext('2d')!.drawImage(off, 0, 0);
-    });
+      cv.width = src.width; cv.height = src.height;
+      cv.getContext('2d')!.drawImage(src, 0, 0);
+    };
+    const layer = () => {
+      const off = document.createElement('canvas');
+      off.width = w * dpr; off.height = h * dpr;
+      const g = off.getContext('2d')!;
+      g.scale(dpr, dpr);
+      g.fillStyle = '#E5F0E8'; g.fillRect(0, 0, w, h);
+      return { off, g };
+    };
+    // 먼저 경로만 바로 그리고, 지도 조각을 다 받으면 지도와 함께 다시 그린다
+    const quick = layer();
+    let done = false;
+    void drawMap(quick.g, points, 0, 0, w, h, 5, false).then(() => { if (!done) paint(quick.off); });
+    const full = layer();
+    void drawMap(full.g, points, 0, 0, w, h, 5).then(() => { done = true; paint(full.off); });
     return () => { stale = true; };
   }, [points, size, has]);
 

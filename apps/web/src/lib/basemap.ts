@@ -1,13 +1,13 @@
-// 경로 아래에 까는 지도 그림 (수정목록 26번). 오픈스트리트맵 자료로 CARTO가 그린 지도 조각(타일)을 받아 캔버스에 붙인다.
-// 키가 필요 없고, 인터넷이 없거나 조각을 못 받으면 연한 초록 바탕만 그린다 (경로는 그대로).
+// 경로 아래에 까는 지도 그림 (수정목록 26번). 오픈스트리트맵 지도 조각(타일)을 받아 캔버스에 붙인다.
+// 키가 필요 없고(출처 표기 필수), 인터넷이 없거나 조각을 못 받으면 연한 초록 바탕만 그린다 (경로는 그대로).
+// CARTO 지도는 2026-12 기준 API 키가 있어야 해서 쓰지 않는다.
 import { splitSegments } from './geo';
 import type { RoutePoint } from './types';
 
-export const MAP_CREDIT = '© OpenStreetMap © CARTO';
-const TILE = 256; // 지도 조각 한 칸의 크기 (@2x 그림은 512px이라 선명하다)
-const MIN_Z = 3, MAX_Z = 18;
-const url = (z: number, x: number, y: number) =>
-  `https://${'abcd'[(x + y) % 4]}.basemaps.cartocdn.com/rastertiles/voyager/${z}/${x}/${y}@2x.png`;
+export const MAP_CREDIT = '© OpenStreetMap';
+const TILE = 256; // 지도 조각 한 칸의 크기
+const MIN_Z = 3, MAX_Z = 19;
+const url = (z: number, x: number, y: number) => `https://tile.openstreetmap.org/${z}/${x}/${y}.png`;
 
 /** 위도·경도 → 확대 단계 z의 세계 픽셀 좌표 (웹 메르카토르) */
 function world(p: RoutePoint, z: number): [number, number] {
@@ -101,8 +101,8 @@ export function drawPath(g: CanvasRenderingContext2D, pts: RoutePoint[], at: (p:
 }
 
 /** 지도 바탕 + 경로를 (x, y, w, h) 칸에 그린다. 바탕색은 미리 칠해 두고 부른다 */
-export async function drawMap(g: CanvasRenderingContext2D, pts: RoutePoint[], x: number, y: number, w: number, h: number, lw: number) {
+export async function drawMap(g: CanvasRenderingContext2D, pts: RoutePoint[], x: number, y: number, w: number, h: number, lw: number, tiles = true) {
   const v = fitView(pts, w, h, Math.max(lw * 4, Math.min(w, h) * 0.12));
-  await drawTiles(g, v, x, y);
+  if (tiles) await drawTiles(g, v, x, y);
   drawPath(g, pts, (p) => { const [px, py] = toView(v, p); return [x + px, y + py]; }, lw);
 }
