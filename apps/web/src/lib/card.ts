@@ -1,5 +1,5 @@
 // 결과 인증 카드를 캔버스로 그린다 (1080×1350, 인스타 세로 비율). 공유 또는 저장
-import { splitSegments } from './geo';
+import { MAP_CREDIT, drawMap } from './basemap';
 import type { RoutePoint } from './types';
 
 export type CardData = {
@@ -26,7 +26,7 @@ export async function drawCard(d: CardData): Promise<Blob> {
 
   y += 40;
   const mapH = d.points.length > 1 ? 380 : 0;
-  if (mapH) { drawRoute(g, d.points, 104, y, W - 208, mapH); y += mapH + 40; }
+  if (mapH) { await drawRoute(g, d.points, 104, y, W - 208, mapH); y += mapH + 40; }
 
   const cw = (W - 208 - 24) / 2, ch = 170;
   d.stats.forEach((s, i) => {
@@ -54,39 +54,18 @@ export async function drawCard(d: CardData): Promise<Blob> {
   return new Promise((res, rej) => outCv.toBlob((b) => (b ? res(b) : rej(new Error('카드를 만들지 못했어요'))), 'image/png'));
 }
 
-function drawRoute(g: CanvasRenderingContext2D, pts: RoutePoint[], x: number, y: number, w: number, h: number) {
-  round(g, x, y, w, h, 28); g.fillStyle = C.soft; g.fill();
-  const proj = project(pts, w - 80, h - 80);
-  g.lineCap = 'round'; g.lineJoin = 'round';
-  splitSegments(pts).forEach((seg, i, all) => {
-    g.strokeStyle = C.green; g.lineWidth = 10; g.setLineDash([]);
-    g.beginPath();
-    seg.forEach((p, j) => { const [px, py] = proj(p); j ? g.lineTo(x + 40 + px, y + 40 + py) : g.moveTo(x + 40 + px, y + 40 + py); });
-    g.stroke();
-    const next = all[i + 1];
-    if (next) { // 끊긴 구간은 점선
-      const [ax, ay] = proj(seg[seg.length - 1]), [bx, by] = proj(next[0]);
-      g.setLineDash([12, 14]); g.lineWidth = 6; g.beginPath(); g.moveTo(x + 40 + ax, y + 40 + ay); g.lineTo(x + 40 + bx, y + 40 + by); g.stroke(); g.setLineDash([]);
-    }
-  });
-  const [sx, sy] = proj(pts[0]), [ex, ey] = proj(pts[pts.length - 1]);
-  dot(g, x + 40 + sx, y + 40 + sy, '#fff', C.green); dot(g, x + 40 + ex, y + 40 + ey, C.green, '#fff');
+async function drawRoute(g: CanvasRenderingContext2D, pts: RoutePoint[], x: number, y: number, w: number, h: number) {
+  g.save();
+  round(g, x, y, w, h, 28); g.fillStyle = C.soft; g.fill(); g.clip();
+  await drawMap(g, pts, x, y, w, h, 10);
+  // 지도 출처 (오픈스트리트맵 이용 조건)
+  g.font = `500 20px ${FONT}`;
+  const tw = g.measureText(MAP_CREDIT).width;
+  g.fillStyle = 'rgba(255,255,255,0.85)'; g.fillRect(x + w - tw - 28, y + h - 36, tw + 28, 36);
+  g.fillStyle = C.sub; g.fillText(MAP_CREDIT, x + w - tw - 14, y + h - 11);
+  g.restore();
 }
 
-/** 위도·경도를 상자 안 좌표로 (가로세로 비율 유지, 가운데 정렬) */
-export function project(pts: RoutePoint[], w: number, h: number): (p: RoutePoint) => [number, number] {
-  const lat0 = pts.reduce((a, p) => a + p[0], 0) / pts.length;
-  const k = Math.cos((lat0 * Math.PI) / 180);
-  const xs = pts.map((p) => p[1] * k), ys = pts.map((p) => p[0]);
-  const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
-  const s = Math.min(w / (maxX - minX || 1e-9), h / (maxY - minY || 1e-9));
-  const ox = (w - (maxX - minX) * s) / 2, oy = (h - (maxY - minY) * s) / 2;
-  return (p) => [ox + (p[1] * k - minX) * s, oy + (maxY - p[0]) * s];
-}
-
-function dot(g: CanvasRenderingContext2D, x: number, y: number, fill: string, stroke: string) {
-  g.beginPath(); g.arc(x, y, 14, 0, Math.PI * 2); g.fillStyle = fill; g.fill(); g.lineWidth = 6; g.strokeStyle = stroke; g.stroke();
-}
 function round(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
   g.beginPath();
   if (typeof g.roundRect === 'function') { g.roundRect(x, y, w, h, r); return; }

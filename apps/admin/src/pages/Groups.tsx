@@ -83,23 +83,39 @@ export default function Groups() {
       {openId === 'new' && <GroupForm group={null} onClose={() => setOpenId(null)} onSaved={() => { setOpenId(null); refresh(); }} />}
       {importing && <ImportDialog onClose={() => setImporting(false)}
         onDone={(n) => { setImporting(false); setNotice(`새 그룹 ${fmtN(n)}개를 등록했어요`); refresh(); }} />}
-      {open && <GroupDetail group={open} onClose={() => setOpenId(null)} onChanged={refresh} />}
+      {open && <GroupDetail group={open} onClose={() => setOpenId(null)} onChanged={refresh}
+        onRemoved={(msg) => { setOpenId(null); setNotice(msg); refresh(); }} />}
     </div>
   );
 }
 
-function GroupDetail({ group, onClose, onChanged }: { group: Group; onClose: () => void; onChanged: () => void }) {
+function GroupDetail({ group, onClose, onChanged, onRemoved }: {
+  group: Group; onClose: () => void; onChanged: () => void; onRemoved: (msg: string) => void;
+}) {
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const act = async (fn: () => Promise<unknown>) => {
     setError(null);
     try { await fn(); onChanged(); } catch (e) { setError(e); }
   };
+  // 기록이 없으면 지우고, 있으면 기록을 지키려고 '종료'(숨김)로 바꾼다
+  const remove = async () => {
+    const ask = group.activity_count > 0
+      ? `'${group.name}'에는 기록이 ${fmtN(group.activity_count)}건 있어요. 기록을 지키려고 지우지 않고 '종료'로 바꿔 숨겨요. 나중에 '운영 중'으로 되돌릴 수 있어요. 계속할까요?`
+      : `'${group.name}'을(를) 지울까요? 반·팀과 일정도 함께 지워지고 되돌릴 수 없어요.`;
+    if (!confirm(ask)) return;
+    setError(null);
+    try {
+      const r = await api.deleteGroup(group.id);
+      onRemoved(r.result === 'deleted' ? `'${group.name}'을(를) 지웠어요` : `기록이 있어 '${group.name}'을(를) 종료(숨김)로 바꿨어요`);
+    } catch (e) { setError(e); }
+  };
   if (editing) return <GroupForm group={group} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); onChanged(); }} />;
 
   return (
     <Modal title={group.name} onClose={onClose}
-      footer={<><Button onClick={() => setEditing(true)}>이름·종류·상태 수정</Button><span className="grow" /><Button kind="primary" onClick={onClose}>닫기</Button></>}>
+      footer={<><Button onClick={() => setEditing(true)}>이름·종류·상태 수정</Button>
+        <Button kind="danger" onClick={() => void remove()}>그룹 삭제</Button><span className="grow" /><Button kind="primary" onClick={onClose}>닫기</Button></>}>
       <ErrorText error={error} />
       <dl className="kv">
         <dt>종류</dt><dd>{GROUP_TYPES[group.group_type] ?? group.group_type}</dd>

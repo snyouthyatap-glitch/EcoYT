@@ -3,6 +3,12 @@ import type { EntryType, Status } from './api/types';
 export const STATUS: Record<Status, string> = {
   pending: '승인 대기', instructor_approved: '센터 확인 중', approved: '최종 승인', rejected: '반려',
 };
+/** 보는 사람에 맞춘 상태 이름. 강사가 승인한 기록은 센터 관리자에게는 '내가 처리할 차례'다 */
+export const statusLabel = (st: Status, instructor: boolean) =>
+  st === 'instructor_approved' && !instructor ? '최종 승인 필요' : STATUS[st];
+export const statusTone = (st: Status, instructor: boolean): 'yellow' | 'blue' | 'green' | 'red' =>
+  st === 'approved' ? 'green' : st === 'rejected' ? 'red'
+    : st === 'pending' ? 'yellow' : instructor ? 'blue' : 'yellow';
 export const ENTRY: Record<EntryType, string> = { group: '그룹', personal: '개인', manual: '직접 입력' };
 export const FLAGS: Record<string, string> = {
   no_photo: '사진 없음', too_short: '너무 짧음', zero_distance: '거리 0', too_many: '개수 과다',

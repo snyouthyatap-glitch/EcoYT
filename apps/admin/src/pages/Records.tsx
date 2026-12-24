@@ -5,7 +5,7 @@ import { photoUrls } from '../api/client';
 import type { ActivityDetail, ActivityRow, Group, Status } from '../api/types';
 import { useAuth, useIsInstructor } from '../auth';
 import { Badge, Button, Empty, ErrorText, Field, Modal, Stepper, Tabs } from '../components/ui';
-import { ENTRY, FLAGS, REJECT_REASONS, STATUS, fmtDate, fmtKg, fmtKm, fmtN, fmtTime } from '../labels';
+import { ENTRY, FLAGS, REJECT_REASONS, fmtDate, statusLabel, statusTone, fmtKg, fmtKm, fmtN, fmtTime } from '../labels';
 
 const PAGE_SIZE_KEY = 'records.page_size';
 const EMPTY_FILTER = { activity_type: '', entry: '', from: '', to: '', group_id: '', subgroup_id: '', flagged_only: false } as const satisfies Record<string, unknown>;
@@ -15,9 +15,6 @@ const statusesOf = (view: 'waiting' | 'done' | 'all', center: boolean): Status[]
   if (view === 'all') return undefined;
   if (view === 'waiting') return center ? ['pending', 'instructor_approved'] : ['pending'];
   return center ? ['approved'] : ['instructor_approved', 'approved'];
-};
-const statusTone: Record<Status, 'yellow' | 'blue' | 'green' | 'red'> = {
-  pending: 'yellow', instructor_approved: 'blue', approved: 'green', rejected: 'red',
 };
 
 type View = 'waiting' | 'done' | 'all';
@@ -172,7 +169,7 @@ export default function Records() {
                   <td className="hide-sm">{r.type === 'plogging' ? fmtKm(r.distance_m) : '-'}</td>
                   <td className="c-amount">{r.type === 'plogging' ? <>{fmtN(r.items)}개 · {fmtKg(r.weight_kg)}</> : <>{r.item_name} <span className="muted">{r.points}점</span></>}
                     {r.edited && <Badge tone="gray">수정됨</Badge>}</td>
-                  <td className="c-status"><Badge tone={statusTone[r.status]}>{STATUS[r.status]}</Badge></td>
+                  <td className="c-status"><Badge tone={statusTone(r.status, instructor)}>{statusLabel(r.status, instructor)}</Badge></td>
                   <td className="c-flag">{r.flags.map((x) => <Badge key={x} tone="red">{FLAGS[x] ?? x}</Badge>)}</td>
                   <td className="actions c-act">
                     {canApprove(r) && <Button small kind="primary" disabled={busy} onClick={() => approve([r.id])}>승인</Button>}
@@ -268,7 +265,7 @@ function Detail({ id, center, onClose, onChanged }: { id: string; center: boolea
           </div>
           <div>
             <dl className="kv">
-              <dt>상태</dt><dd><Badge tone={statusTone[d.status]}>{STATUS[d.status]}</Badge>{d.reject_reason && <span className="muted"> · {d.reject_reason}</span>}</dd>
+              <dt>상태</dt><dd><Badge tone={statusTone(d.status, !center)}>{statusLabel(d.status, !center)}</Badge>{d.reject_reason && <span className="muted"> · {d.reject_reason}</span>}</dd>
               <dt>기록 유형</dt><dd>{ENTRY[d.entry_type]}</dd>
               <dt>{d.entry_type === 'personal' ? '회원' : '그룹'}</dt>
               <dd>{d.entry_type === 'personal' ? `${d.nickname ?? ''} (${d.group?.name ?? '소속 없음'})` : `${d.group?.name ?? ''} ${d.subgroup?.name ?? ''}`}</dd>

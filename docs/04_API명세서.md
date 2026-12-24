@@ -353,6 +353,9 @@
 | `admin_import_groups` | `rows:[{row, name, group_type, subgroups[], aliases[], status, memo}]`, `dry_run` → 줄마다 `new` / `exists` / `invalid`(사유). `dry_run=false`면 new 줄만 등록하고 `added` 반환. 이미 있는 그룹은 바꾸지 않음. 500줄까지 |
 | `admin_add_subgroups` | `group_id`, `names[]` |
 | `admin_remove_subgroup` | `subgroup_id` → 기록 있으면 숨김, 없으면 삭제. 반환 `hidden` / `deleted` |
+| `admin_delete_group` | `group_id` → 기록 있으면 `closed`(종료·숨김), 없으면 반·일정과 함께 삭제. 반환 `hidden` / `deleted` |
+
+그룹 범위가 `selected`인 계정은 그룹·반·일정 변경, 일정 목록, 통계를 맡은 그룹 안에서만 쓸 수 있다 (범위 밖이면 `FORBIDDEN`). 개인 기록 통계는 전체 범위 계정만 본다.
 | `admin_restore_subgroup` | `subgroup_id` |
 
 ### 3.5 일정 (ADM-04, INS-02)

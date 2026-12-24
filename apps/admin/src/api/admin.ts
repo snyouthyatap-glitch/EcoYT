@@ -32,6 +32,7 @@ export const upsertGroup = (g: { id?: string; name: string; aliases: string[]; g
   subgroups?: { name: string }[] }) => rpc<{ id: string }>('admin_upsert_group', g);
 export const addSubgroups = (group_id: string, names: string[]) => rpc('admin_add_subgroups', { group_id, names });
 export const removeSubgroup = (subgroup_id: string) => rpc<{ result: 'hidden' | 'deleted' }>('admin_remove_subgroup', { subgroup_id });
+export const deleteGroup = (group_id: string) => rpc<{ result: 'hidden' | 'deleted' }>('admin_delete_group', { group_id });
 export const restoreSubgroup = (subgroup_id: string) => rpc('admin_restore_subgroup', { subgroup_id });
 
 export const listSchedules = (f: { from: string; to: string; instructor_id?: string; group_ids?: string[] }) => rpc<Schedule[]>('admin_list_schedules', f);

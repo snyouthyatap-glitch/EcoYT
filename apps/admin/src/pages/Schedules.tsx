@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import * as api from '../api/admin';
 import type { Account, Group, Schedule } from '../api/types';
-import { useAuth } from '../auth';
+import { useAuth, useIsInstructor } from '../auth';
 import { Badge, Button, Empty, ErrorText, Field, Modal, Tabs } from '../components/ui';
 import { addDays, fmtDate, monthRange, todayKst } from '../labels';
 
@@ -20,9 +20,11 @@ function rangeOf(view: View, anchor: string) {
   return monthRange(anchor.slice(0, 7));
 }
 
-function stateOf(s: Schedule, today: string): { text: string; tone: 'gray' | 'yellow' | 'blue' | 'green' } {
+function stateOf(s: Schedule, today: string, instructor: boolean): { text: string; tone: 'gray' | 'yellow' | 'blue' | 'green' } {
   if (s.pending_count > 0) return { text: `승인 대기 ${s.pending_count}`, tone: 'yellow' };
-  if (s.center_count > 0) return { text: `센터 확인 중 ${s.center_count}`, tone: 'blue' };
+  if (s.center_count > 0) return instructor
+    ? { text: `센터 확인 중 ${s.center_count}`, tone: 'blue' }
+    : { text: `최종 승인 필요 ${s.center_count}`, tone: 'yellow' };
   if (s.record_count > 0) return { text: `모두 처리 ${s.record_count}`, tone: 'green' };
   return { text: s.date >= today ? '예정' : '기록 없음', tone: 'gray' };
 }
@@ -30,6 +32,7 @@ function stateOf(s: Schedule, today: string): { text: string; tone: 'gray' | 'ye
 export default function Schedules() {
   const { can } = useAuth();
   const manage = can('schedules.manage');
+  const instructor = useIsInstructor();
   const today = todayKst();
   const [view, setView] = useState<View>(manage ? 'month' : 'week');
   const [anchor, setAnchor] = useState(today);
@@ -96,7 +99,7 @@ export default function Schedules() {
             <section key={d} className={`day${d === today ? ' today' : ''}`}>
               <h3>{fmtDate(d)}{d === today && <Badge tone="green">오늘</Badge>}</h3>
               {list.map((s) => {
-                const st = stateOf(s, today);
+                const st = stateOf(s, today, instructor);
                 return (
                   <div className="sched" key={s.id} onClick={() => manage && setEditing(s)} role={manage ? 'button' : undefined}>
                     <div className="sched-time">{s.start_time}<span className="muted"> ~ {s.end_time}</span></div>

@@ -302,6 +302,12 @@ describe('App API', { skip }, () => {
     // 형제는 같은 번호로 가입. 비밀번호가 같으면 로그인 때 고르게 한다
     const b = await call('POST', '/v1/auth/signup', { body: { ...base, gender: 'male', name: '김바다', birth_date: '2018-07-07', nickname: '바다별', password: 'sky1234' } });
     assert.equal(b.status, 201);
+    // 같은 번호 안에서 닉네임이 겹치면 로그인 때 고를 수 없으니 막는다 (가입·정보 수정 모두)
+    const sameNick = await call('POST', '/v1/auth/signup', { body: { ...base, gender: 'male', name: '김구름', birth_date: '2019-01-01', nickname: '바다별', password: 'c12345' } });
+    assert.equal(sameNick.status, 400);
+    assert.equal(sameNick.body.error.details.field, 'nickname');
+    const rename = await call('PATCH', '/v1/members/me', { token: b.body.member_token, body: { nickname: '하늘별' } });
+    assert.equal(rename.status, 400, JSON.stringify(rename.body));
     const bad = await call('POST', '/v1/auth/login', { body: { phone: ph, password: 'wrong1' } });
     assert.equal(bad.status, 401);
     assert.equal(bad.body.error.code, 'LOGIN_FAILED');

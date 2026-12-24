@@ -1,36 +1,47 @@
-// 걸은 경로를 선으로 그린다 (지도 없이). 끊긴 구간은 점선
-import { useMemo } from 'react';
-import { project } from '../lib/card';
-import { splitSegments } from '../lib/geo';
+// 걸은 경로를 지도 위에 그린다 (수정목록 26번). 지도를 못 받으면 연한 초록 바탕에 경로만. 끊긴 구간은 점선
+import { useEffect, useRef, useState } from 'react';
+import { MAP_CREDIT, drawMap } from '../lib/basemap';
 import type { RoutePoint } from '../lib/types';
 
-const W = 400, H = 300, PAD = 24;
-
 export function Route({ points, emptyText }: { points: RoutePoint[]; emptyText?: string }) {
-  const d = useMemo(() => {
-    if (points.length < 2) return null;
-    const proj = project(points, W - PAD * 2, H - PAD * 2);
-    const xy = (p: RoutePoint) => { const [x, y] = proj(p); return `${(x + PAD).toFixed(1)},${(y + PAD).toFixed(1)}`; };
-    const segs = splitSegments(points);
-    return {
-      lines: segs.map((s) => s.map(xy).join(' ')),
-      gaps: segs.slice(1).map((s, i) => [xy(segs[i][segs[i].length - 1]), xy(s[0])]),
-      start: xy(points[0]).split(',').map(Number), end: xy(points[points.length - 1]).split(',').map(Number),
-    };
-  }, [points]);
+  const box = useRef<HTMLDivElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const [size, setSize] = useState<[number, number]>([0, 0]);
+  const has = points.length >= 2;
+
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([e]) => setSize([Math.round(e.contentRect.width), Math.round(e.contentRect.height)]));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  useEffect(() => {
+    const cv = canvas.current;
+    const [w, h] = size;
+    if (!cv || !has || !w || !h) return;
+    let stale = false;
+    const dpr = Math.min(window.devicePixelRatio || 1, 3);
+    // 조각을 다 받을 때까지 화면 그림을 지우지 않도록 따로 그린 뒤 한 번에 옮긴다
+    const off = document.createElement('canvas');
+    off.width = w * dpr; off.height = h * dpr;
+    const g = off.getContext('2d')!;
+    g.scale(dpr, dpr);
+    g.fillStyle = '#E5F0E8'; g.fillRect(0, 0, w, h);
+    void drawMap(g, points, 0, 0, w, h, 5).then(() => {
+      if (stale) return;
+      cv.width = off.width; cv.height = off.height;
+      cv.getContext('2d')!.drawImage(off, 0, 0);
+    });
+    return () => { stale = true; };
+  }, [points, size, has]);
+
   return (
-    <>
-      <svg className="route" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid meet" role="img" aria-label="걸은 경로">
-        {d ? (
-          <g fill="none" stroke="#1F6B45" strokeLinecap="round" strokeLinejoin="round">
-            {d.gaps.map(([a, b], i) => <polyline key={`g${i}`} points={`${a} ${b}`} strokeWidth={3} strokeDasharray="6 7" />)}
-            {d.lines.map((l, i) => (l.includes(' ') ? <polyline key={i} points={l} strokeWidth={5} /> : null))}
-            <circle cx={d.start[0]} cy={d.start[1]} r={7} fill="#fff" strokeWidth={3} />
-            <circle cx={d.end[0]} cy={d.end[1]} r={7} fill="#1F6B45" stroke="#fff" strokeWidth={3} />
-          </g>
-        ) : null}
-      </svg>
-      {!d && emptyText ? <div className="route-empty">{emptyText}</div> : null}
-    </>
+    <div ref={box} className="route" role="img" aria-label="걸은 경로">
+      {has ? <canvas ref={canvas} /> : null}
+      {has ? <span className="map-credit">{MAP_CREDIT}</span> : null}
+      {!has && emptyText ? <div className="route-empty">{emptyText}</div> : null}
+    </div>
   );
 }
