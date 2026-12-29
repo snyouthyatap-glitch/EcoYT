@@ -1,21 +1,59 @@
 // 공용 화면 부품. 버튼은 최소 48dp, 글자는 초등학생도 읽기 쉽게. 면은 선 대신 그림자.
-import type { ReactNode } from 'react';
-import { ScrollView, StyleSheet, Text, View, type ViewStyle } from 'react-native';
+import { useHeaderHeight } from 'expo-router/react-navigation';
+import { useState, type ReactNode } from 'react';
+import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { select, tap } from '../lib/haptics';
 import { color, radius, shadow, spacing } from '../lib/theme';
 import { Press } from './Press';
 
-export function Screen({ children, scroll = true, footer }: { children: ReactNode; scroll?: boolean; footer?: ReactNode }) {
+export function Screen({ children, footer }: { children: ReactNode; footer?: ReactNode }) {
+  const header = useHeaderHeight();
   return (
     <SafeAreaView style={s.screen} edges={['bottom']}>
-      {scroll ? (
-        <ScrollView contentContainerStyle={s.body} keyboardShouldPersistTaps="handled" contentInsetAdjustmentBehavior="automatic">{children}</ScrollView>
-      ) : <View style={[s.body, { flex: 1 }]}>{children}</View>}
-      {footer ? <View style={s.footer}>{footer}</View> : null}
+      <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={header} style={{ flex: 1 }}>
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={s.body} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">{children}</ScrollView>
+        {footer ? <View style={s.footer}>{footer}</View> : null}
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
+
+/** 이름표 + 입력칸 + 잘못 적었을 때 안내 */
+export function Field({ label, error, children }: { label: string; error?: string | null; children: ReactNode }) {
+  return (
+    <View style={{ gap: spacing.sm - 2 }}>
+      <Label>{label}</Label>
+      {children}
+      {error ? <Err>{error}</Err> : null}
+    </View>
+  );
+}
+export function Input({ invalid, style, ...rest }: TextInputProps & { invalid?: boolean }) {
+  return <TextInput placeholderTextColor={color.sub} {...rest} style={[s.input, invalid && { borderColor: color.danger }, style]} />;
+}
+export function Password({ value, onChange, kind, label, placeholder, onSubmit }: {
+  value: string; onChange: (v: string) => void; kind: 'current' | 'new'; label: string; placeholder?: string; onSubmit?: () => void;
+}) {
+  const [show, setShow] = useState(false);
+  return (
+    <View style={s.pw}>
+      <Input value={value} onChangeText={onChange} secureTextEntry={!show} maxLength={64} autoCapitalize="none" autoCorrect={false} accessibilityLabel={label}
+        placeholder={placeholder} onSubmitEditing={onSubmit} style={{ paddingRight: 76 }}
+        textContentType={kind === 'new' ? 'newPassword' : 'password'} autoComplete={kind === 'new' ? 'new-password' : 'current-password'} />
+      <Pressable accessibilityRole="button" accessibilityLabel={show ? '비밀번호 가리기' : '비밀번호 보기'} onPress={() => setShow(!show)} style={s.pwBtn}>
+        <Text style={s.pwText}>{show ? '가리기' : '보기'}</Text>
+      </Pressable>
+    </View>
+  );
+}
+export function Err({ children }: { children: ReactNode }) { return <Text accessibilityRole="alert" style={s.err}>{children}</Text>; }
+export function Notice({ tone = 'info', children }: { tone?: 'info' | 'warn' | 'ok'; children: ReactNode }) {
+  const [bg, fg] = { info: [color.infoBg, color.infoFg], warn: [color.warnBg, color.warnFg], ok: [color.greenSoft, color.greenDark] }[tone];
+  return <View style={[s.notice, { backgroundColor: bg }]}><Text style={[s.noticeText, { color: fg }]}>{children}</Text></View>;
+}
+
+export const errText = (e: unknown, fallback = '잠시 후 다시 해 주세요') => (e instanceof Error && e.message ? e.message : fallback);
 
 type BtnProps = { title: string; onPress: () => void; kind?: 'primary' | 'secondary' | 'danger'; disabled?: boolean; style?: ViewStyle };
 export function Button({ title, onPress, kind = 'primary', disabled, style }: BtnProps) {
@@ -92,7 +130,7 @@ export const s = StyleSheet.create({
   footer: { paddingHorizontal: spacing.lg, paddingTop: spacing.sm, paddingBottom: spacing.xl, gap: spacing.sm, backgroundColor: color.bg },
   btn: { minHeight: 56, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.lg },
   btnPrimary: { backgroundColor: color.green, ...shadow.card },
-  btnSecondary: { backgroundColor: color.card, ...shadow.card },
+  btnSecondary: { backgroundColor: color.card, borderWidth: 1, borderColor: color.line },
   btnDisabled: { backgroundColor: color.disabledBg },
   btnText: { fontSize: 17, fontWeight: '700' },
   card: { backgroundColor: color.card, borderRadius: radius.lg, padding: spacing.lg, gap: spacing.md - 2, ...shadow.card },
@@ -109,11 +147,18 @@ export const s = StyleSheet.create({
   stepSign: { fontSize: 26, color: color.text },
   stepSignOff: { color: color.disabledFg },
   stepValue: { width: 56, textAlign: 'center', fontSize: 20, fontWeight: '700', color: color.text, fontVariant: ['tabular-nums'] },
-  chip: { minHeight: 44, paddingHorizontal: spacing.lg - 2, borderRadius: 22, backgroundColor: '#fff', justifyContent: 'center', ...shadow.card },
-  chipOn: { backgroundColor: color.green },
+  chip: { minHeight: 44, paddingHorizontal: spacing.lg - 2, borderRadius: 22, backgroundColor: '#fff', justifyContent: 'center', borderWidth: 1, borderColor: color.line },
+  chipOn: { backgroundColor: color.green, borderColor: color.green },
   chipText: { fontSize: 15, color: color.text, fontWeight: '600' },
   menuRow: { flexDirection: 'row', alignItems: 'center', minHeight: 56, paddingHorizontal: spacing.lg, paddingVertical: spacing.md, backgroundColor: color.card, gap: spacing.sm },
   menuLine: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: color.line },
   menuTitle: { fontSize: 16, fontWeight: '700', color: color.text },
+  input: { minHeight: 52, borderWidth: 1, borderColor: color.line, borderRadius: radius.md, backgroundColor: '#fff', paddingHorizontal: 14, fontSize: 17, color: color.text },
+  pw: { justifyContent: 'center' },
+  pwBtn: { position: 'absolute', right: 0, height: 52, paddingHorizontal: 16, justifyContent: 'center' },
+  pwText: { fontSize: 15, fontWeight: '700', color: color.green },
+  err: { fontSize: 14, lineHeight: 20, color: color.danger },
+  notice: { borderRadius: radius.md, padding: 14 },
+  noticeText: { fontSize: 15, lineHeight: 22 },
   chev: { fontSize: 24, color: color.sub, marginTop: -2 },
 });

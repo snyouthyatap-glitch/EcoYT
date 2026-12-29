@@ -3,7 +3,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { GroupPicker } from '../../components/GroupPicker';
-import { Card, Label, Screen, Sub } from '../../components/ui';
+import { Card, errText, Label, Screen, Sub } from '../../components/ui';
 import { getGroupRecords, type GroupRecords } from '../../lib/api/client';
 import { useStore } from '../../lib/store';
 import { color } from '../../lib/theme';
@@ -11,11 +11,17 @@ import type { Group } from '../../lib/types';
 
 export default function GroupRecordsScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
-  const groups = useStore((s) => s.config?.groups ?? []);
+  const groups = useStore((s) => s.config?.groups) ?? [];
+  const [err, setErr] = useState<string | null>(null);
   const [group, setGroup] = useState<Group | null>(null);
   const [data, setData] = useState<GroupRecords | null>(null);
   const groupId = id ?? group?.id;
-  useEffect(() => { setData(null); if (groupId) getGroupRecords(groupId).then(setData).catch(() => {}); }, [groupId]);
+  useEffect(() => {
+    let alive = true;
+    setData(null); setErr(null);
+    if (groupId) getGroupRecords(groupId).then((d) => alive && setData(d)).catch((e) => alive && setErr(errText(e)));
+    return () => { alive = false; };
+  }, [groupId]);
 
   return (
     <Screen>
@@ -37,7 +43,7 @@ export default function GroupRecordsScreen() {
             </Card>
           ))}
         </>
-      ) : groupId ? <Sub>불러오는 중…</Sub> : null}
+      ) : groupId ? <Sub>{err ?? '불러오는 중…'}</Sub> : null}
     </Screen>
   );
 }

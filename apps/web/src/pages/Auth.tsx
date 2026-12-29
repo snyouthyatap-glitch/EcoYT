@@ -170,6 +170,7 @@ export function Signup() {
         <Sub>이름과 연락처는 센터 관리자만 봐요. 순위와 기록에는 닉네임만 보여요.</Sub>
         {more ? <p className="sub" style={{ whiteSpace: 'pre-wrap' }}>{config.consent.text}</p> : null}
         <Button kind="ghost" onClick={() => setMore(!more)}>{more ? '접기' : '자세히 보기'}</Button>
+        <a className="sub" href="./privacy.html" target="_blank" rel="noopener">개인정보 처리방침</a>
       </Card>
       {err && !err.field ? <p className="err" role="alert">{err.msg}{err.msg.includes('로그인') ? <> <Link to="/login" replace>로그인하기</Link></> : null}</p> : null}
     </Screen>

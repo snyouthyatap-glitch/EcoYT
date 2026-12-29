@@ -1,7 +1,7 @@
 // APP-32 순위 (#96~#101). 플로깅: 무게→개수→횟수 / 제로 레시피: 점수
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Card, Chip, Screen, Sub } from '../components/ui';
+import { Card, Chip, Err, errText, Screen, Sub } from '../components/ui';
 import { getRanking, type Ranking, type RankingKind, type RankingPeriod, type RankingScope } from '../lib/api/client';
 import { color, radius, shadow } from '../lib/theme';
 import { select } from '../lib/haptics';
@@ -12,10 +12,13 @@ export default function RankingScreen() {
   const [period, setPeriod] = useState<RankingPeriod>('month');
   const [parent, setParent] = useState<{ id: string; label: string } | null>(null);
   const [data, setData] = useState<Ranking | null>(null);
+  const [err, setErr] = useState<string | null>(null);
 
   useEffect(() => {
-    setData(null);
-    getRanking(kind, parent ? 'subgroup' : scope, period, parent?.id).then(setData).catch(() => {});
+    let alive = true;
+    setData(null); setErr(null);
+    getRanking(kind, parent ? 'subgroup' : scope, period, parent?.id).then((d) => alive && setData(d)).catch((e) => alive && setErr(errText(e)));
+    return () => { alive = false; };
   }, [kind, scope, period, parent]);
 
   const t = data?.totals;
@@ -47,6 +50,7 @@ export default function RankingScreen() {
       ) : (
         <Pressable hitSlop={8} accessibilityRole="button" onPress={() => setParent(null)}><Text style={st.back}>‹ 그룹 순위로 · {parent.label} 반·팀 순위</Text></Pressable>
       )}
+      {err ? <Err>{err}</Err> : !data ? <Sub>불러오는 중…</Sub> : data.rows.length === 0 ? <Sub>아직 기록이 없어요.</Sub> : null}
       {data?.rows.map((r) => (
         <Pressable key={r.id} disabled={scope !== 'group' || !!parent || kind !== 'plogging'}
           onPress={() => setParent({ id: r.id, label: r.label })}>
@@ -54,9 +58,9 @@ export default function RankingScreen() {
             <Text style={[st.rank, r.rank <= 3 && { color: color.green }]}>{r.rank}</Text>
             <View style={{ flex: 1 }}>
               <Text style={st.label}>{r.label}</Text>
-              <Sub>{kind === 'plogging' ? `${r.items?.toLocaleString()}개 · ${r.activity_count}번` : `실천 ${r.practice_count}번`}</Sub>
+              <Sub>{kind === 'plogging' ? `${(r.items ?? 0).toLocaleString()}개 · ${r.activity_count ?? 0}번` : `실천 ${r.practice_count ?? 0}번`}</Sub>
             </View>
-            <Text style={st.value}>{kind === 'plogging' ? `${r.weight_kg?.toFixed(2)}kg` : `${r.points}점`}</Text>
+            <Text style={st.value}>{kind === 'plogging' ? `${(r.weight_kg ?? 0).toFixed(2)}kg` : `${r.points ?? 0}점`}</Text>
           </Card>
         </Pressable>
       ))}

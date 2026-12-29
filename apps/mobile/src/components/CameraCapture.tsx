@@ -1,26 +1,34 @@
 // 카메라 촬영 (앨범 선택 없음). 찍은 뒤 긴 변 1280px로 줄이고 다시 저장해 위치정보(EXIF)를 지운다.
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
-import { useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { File } from 'expo-file-system';
+import { keepPhoto } from '../lib/photos';
 import { color } from '../lib/theme';
+import { toast } from './Toast';
 import { Button } from './ui';
 
-export type Shot = { uri: string; taken_at: string; width: number; height: number };
+export type Shot = { id: string; taken_at: string };
+const MAX_BYTES = 1000 * 1000; // 서버는 1MB까지 받는다
 
-export function CameraCapture({ hint, onShot, onCancel }: { hint: string; onShot: (s: Shot) => void; onCancel?: () => void }) {
+export function CameraCapture({ hint, box, onShot, onCancel }: { hint: string; box?: string | null; onShot: (s: Shot) => void; onCancel?: () => void }) {
   const [perm, requestPerm] = useCameraPermissions();
   const cam = useRef<CameraView>(null);
   const [busy, setBusy] = useState(false);
   const insets = useSafeAreaInsets();
 
-  if (!perm) return <View style={st.fill} />;
+  // 설명 화면 없이 바로 권한을 묻는다 (앱스토어 심사 기준)
+  const ask = !!perm && !perm.granted && perm.canAskAgain && perm.status === 'undetermined';
+  useEffect(() => { if (ask) void requestPerm(); }, [ask, requestPerm]);
+
+  if (!perm || ask) return <View style={st.fill} />;
   if (!perm.granted) {
     return (
       <View style={[st.fill, st.center]}>
-        <Text style={st.msg}>사진을 찍으려면 카메라 권한이 필요해요</Text>
-        <Button title="카메라 허용하기" onPress={requestPerm} />
+        <Text style={st.msg}>카메라를 쓸 수 없어요. 폰 설정에서 지구롭게의 카메라를 켜 주세요.</Text>
+        <Button title="설정 열기" onPress={() => void Linking.openSettings()} />
         {onCancel ? <Button title="돌아가기" kind="secondary" onPress={onCancel} /> : null}
       </View>
     );
@@ -37,8 +45,14 @@ export function CameraCapture({ hint, onShot, onCancel }: { hint: string; onShot
         ctx.resize(pic.width >= pic.height ? { width: 1280, height: null } : { width: null, height: 1280 });
       }
       const img = await ctx.renderAsync();
-      const saved = await img.saveAsync({ compress: 0.75, format: SaveFormat.JPEG });
-      onShot({ uri: saved.uri, taken_at: new Date().toISOString(), width: saved.width, height: saved.height });
+      let uri = '';
+      for (const q of [0.75, 0.6, 0.45, 0.3]) {
+        uri = (await img.saveAsync({ compress: q, format: SaveFormat.JPEG })).uri;
+        if (new File(uri).size <= MAX_BYTES) break;
+      }
+      onShot({ id: await keepPhoto(uri), taken_at: new Date().toISOString() });
+    } catch {
+      toast('사진을 저장하지 못했어요. 다시 찍어 주세요');
     } finally {
       setBusy(false);
     }
@@ -47,10 +61,11 @@ export function CameraCapture({ hint, onShot, onCancel }: { hint: string; onShot
   return (
     <View style={st.fill}>
       <CameraView ref={cam} style={st.fill} facing="back" />
-      <View style={st.hint}><Text style={st.hintText}>{hint}</Text></View>
+      <View style={[st.hint, { top: insets.top + 16 }]}><Text style={st.hintText}>{hint}</Text></View>
+      {box ? <View pointerEvents="none" style={st.box}><Text style={st.boxText}>{box}</Text></View> : null}
       <View style={[st.bar, { bottom: insets.bottom + 32 }]}>
-        {onCancel ? <Pressable onPress={onCancel} style={st.side}><Text style={st.sideText}>취소</Text></Pressable> : <View style={st.side} />}
-        <Pressable accessibilityLabel="사진 찍기" onPress={shoot} style={st.shutter}>
+        {onCancel ? <Pressable accessibilityRole="button" hitSlop={12} onPress={onCancel} style={st.side}><Text style={st.sideText}>취소</Text></Pressable> : <View style={st.side} />}
+        <Pressable accessibilityRole="button" accessibilityLabel="사진 찍기" onPress={shoot} style={st.shutter}>
           {busy ? <ActivityIndicator color={color.green} /> : <View style={st.shutterIn} />}
         </Pressable>
         <View style={st.side} />
@@ -69,5 +84,7 @@ const st = StyleSheet.create({
   side: { width: 72, alignItems: 'center' },
   sideText: { color: '#fff', fontSize: 17 },
   shutter: { width: 80, height: 80, borderRadius: 40, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
+  box: { position: 'absolute', top: '38%', left: '20%', right: '20%', height: 90, borderWidth: 3, borderColor: '#fff', borderRadius: 12, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center' },
+  boxText: { color: '#fff', fontSize: 15, fontWeight: '700' },
   shutterIn: { width: 64, height: 64, borderRadius: 32, borderWidth: 3, borderColor: color.green },
 });

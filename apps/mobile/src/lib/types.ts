@@ -14,6 +14,7 @@ export type PhotoGuide = { code: string; name: string; camera_text: string; box_
 
 export type AppConfig = {
   config_version: string;
+  app: { min_version: { android?: string | null; ios?: string | null }; force_update: boolean; store_url?: { android: string | null; ios: string | null } };
   groups: Group[];
   categories: Category[];
   zero_recipe: { items: ZeroItem[]; mission: Mission | null };
@@ -37,6 +38,11 @@ export type Member = {
   nickname: string;
   gender: 'male' | 'female';
   birth_year: number;
+  name: string | null;
+  phone: string | null;
+  phone_owner: 'self' | 'guardian' | null;
+  birth_date: string | null;
+  must_change_password: boolean;
   group: { id: string; name: string } | null;
   guardian_required: boolean;
 };

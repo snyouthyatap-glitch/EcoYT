@@ -27,6 +27,7 @@ export function Home() {
       </div>
       <footer className="home-foot">
         <a href="#/howto">사용법</a>
+        <a href="./privacy.html" target="_blank" rel="noopener">개인정보 처리방침</a>
         <span className="num">버전 {APP_VERSION}</span>
       </footer>
     </div>

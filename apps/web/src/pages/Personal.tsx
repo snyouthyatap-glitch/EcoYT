@@ -210,17 +210,18 @@ export function Settings() {
       </Card>
       <nav className="menu">
         <MenuRow title="비밀번호 바꾸기" onClick={() => nav('/password')} />
+        <MenuRow title="개인정보 처리방침" onClick={() => window.open('./privacy.html', '_blank', 'noopener')} />
         <MenuRow title="로그아웃" onClick={() => setAsk('logout')} />
       </nav>
       <Card>
         <Label>회원 탈퇴</Label>
-        <Sub>회원 정보는 바로 지워지고, 기록은 "탈퇴한 회원"으로 남아요.</Sub>
+        <Sub>회원 정보는 바로 지워지고, 기록은 "탈퇴회원"으로 남아요.</Sub>
         <Button kind="danger" onClick={() => setAsk('withdraw')}>탈퇴하기</Button>
       </Card>
       <Confirm open={ask === 'logout'} title="로그아웃할까요?"
         body={pending.length ? `아직 센터로 보내지 못한 내 기록이 ${pending.length}건 있어요. 로그아웃하면 다시 로그인할 때까지 보내지 않아요.` : undefined}
         ok="로그아웃" onOk={() => out(false)} onCancel={() => setAsk(null)} />
-      <Confirm open={ask === 'withdraw'} title="정말 탈퇴할까요?" body='회원 정보는 바로 지워지고, 기록은 "탈퇴한 회원"으로 남아요.' ok="탈퇴" danger
+      <Confirm open={ask === 'withdraw'} title="정말 탈퇴할까요?" body='회원 정보는 바로 지워지고, 기록은 "탈퇴회원"으로 남아요.' ok="탈퇴" danger
         onOk={() => out(true)} onCancel={() => setAsk(null)} />
     </Screen>
   );

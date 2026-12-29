@@ -1,7 +1,9 @@
 // APP-30 내 기록
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { Card, Label, Screen, Sub } from '../../components/ui';
+import { MemberOnly } from '../../components/MemberOnly';
+import { toast } from '../../components/Toast';
+import { Button, Card, errText, Label, Screen, Sub } from '../../components/ui';
 import { getMyRecords, type MyRecords } from '../../lib/api/client';
 import { formatKm } from '../../lib/carbon';
 import { color } from '../../lib/theme';
@@ -13,10 +15,21 @@ const STATUS: Record<string, [string, string, string]> = {
   rejected: ['반려', '#F6E1DF', color.danger],
 };
 
-export default function MyRecordsScreen() {
+export default function MyRecordsScreen() { return <MemberOnly>{() => <MyRecordsList />}</MemberOnly>; }
+
+function MyRecordsList() {
   const [data, setData] = useState<MyRecords | null>(null);
-  useEffect(() => { getMyRecords().then(setData).catch(() => {}); }, []);
-  if (!data) return <Screen><Sub>불러오는 중…</Sub></Screen>;
+  const [err, setErr] = useState<string | null>(null);
+  const [more, setMore] = useState(false);
+  const load = () => { setErr(null); getMyRecords().then(setData).catch((e) => setErr(errText(e))); };
+  useEffect(load, []);
+  const loadMore = async () => {
+    if (!data?.next_cursor) return;
+    setMore(true);
+    try { const n = await getMyRecords(data.next_cursor); setData({ ...data, items: [...data.items, ...n.items], next_cursor: n.next_cursor }); }
+    catch (e) { toast(errText(e)); } finally { setMore(false); }
+  };
+  if (!data) return <Screen><Sub>{err ?? '불러오는 중…'}</Sub>{err ? <Button title="다시 불러오기" kind="secondary" onPress={load} /> : null}</Screen>;
   const p = data.totals.plogging, z = data.totals.zero_recipe;
   return (
     <Screen>
@@ -30,18 +43,20 @@ export default function MyRecordsScreen() {
         <View style={st.row}><Num v={String(z.count)} u="번" /><Num v={String(z.points)} u="점" /><Num v={z.carbon_kg.toFixed(2)} u="kg 탄소" /></View>
       </Card>
       <Label>최근 활동</Label>
+      {data.items.length === 0 ? <Sub>아직 기록이 없어요.</Sub> : null}
       {data.items.map((it) => {
         const [t, bg, fg] = STATUS[it.status] ?? STATUS.pending;
         return (
           <Card key={it.activity_id} style={st.item}>
             <View style={{ flex: 1 }}>
-              <Text style={st.itemTitle}>{it.type === 'plogging' ? `플로깅 · ${it.items}개 · ${it.weight_kg?.toFixed(2)}kg` : `${it.item_name} · ${it.points}점`}</Text>
-              <Sub>{it.date}</Sub>
+              <Text style={st.itemTitle}>{it.type === 'plogging' ? `플로깅 · ${it.items ?? 0}개 · ${(it.weight_kg ?? 0).toFixed(2)}kg` : `${it.item_name} · ${it.points}점`}</Text>
+              <Sub>{it.date}{it.status === 'rejected' && it.reject_reason ? ` · ${it.reject_reason}` : ''}</Sub>
             </View>
             <Text style={[st.badge, { backgroundColor: bg, color: fg }]}>{t}</Text>
           </Card>
         );
       })}
+      {data.next_cursor ? <Button title={more ? '불러오는 중…' : '더 보기'} kind="secondary" disabled={more} onPress={() => void loadMore()} /> : null}
     </Screen>
   );
 }

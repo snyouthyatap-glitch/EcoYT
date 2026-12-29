@@ -1,32 +1,38 @@
 // APP-10 개인 홈: 위에 내 기록 대시보드, 아래 바로가기. 플로깅·제로 레시피 시작은 아래 고정 버튼
-import { router, Redirect, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { MemberOnly } from '../../components/MemberOnly';
+import { PendingBanner } from '../../components/Pending';
 import { Press } from '../../components/Press';
 import { Button, Card, MenuRow, Screen, Sub } from '../../components/ui';
-import { getDashboard, type Dashboard } from '../../lib/api/client';
-import { useStore } from '../../lib/store';
+import { getDashboard, getMe, type Dashboard } from '../../lib/api/client';
+import { getState, newSession, setState } from '../../lib/store';
 import { color, radius, shadow, spacing } from '../../lib/theme';
+import type { Member } from '../../lib/types';
 
-export default function PersonalHome() {
-  const member = useStore((s) => s.member);
+export default function PersonalScreen() { return <MemberOnly>{(m) => <PersonalHome member={m} />}</MemberOnly>; }
+
+const startPlogging = () => { setState({ session: newSession({ type: 'personal' }), points: [] }); router.push('/plogging/start'); };
+
+function PersonalHome({ member }: { member: Member }) {
   const [dash, setDash] = useState<Dashboard | null>(null);
   const [failed, setFailed] = useState(false);
   useFocusEffect(useCallback(() => {
     let alive = true;
     getDashboard().then((d) => { if (alive) { setDash(d); setFailed(false); } }).catch(() => alive && setFailed(true));
+    // 관리자가 소속을 바꿨거나 비밀번호를 초기화했으면 반영한다
+    getMe().then((m) => { if (alive && getState().member?.member_id === m.member_id) setState({ member: m }); }).catch(() => {});
     return () => { alive = false; };
   }, []));
 
-  if (!member) return <Redirect href="/personal/profile" />;
-  if (member.guardian_required) return <Redirect href="/personal/guardian" />;
   const month = Number((dash?.month ?? '').slice(5)) || new Date().getMonth() + 1;
   const p = dash?.plogging, z = dash?.zero_recipe;
 
   return (
     <Screen footer={
       <View style={st.footRow}>
-        <Button title="데이터 플로깅" style={{ flex: 1 }} onPress={() => router.push('/plogging/start')} />
+        <Button title="데이터 플로깅" style={{ flex: 1 }} onPress={startPlogging} />
         <Button title="제로 레시피" kind="secondary" style={{ flex: 1 }} onPress={() => router.push('/zero')} />
       </View>
     }>
@@ -65,6 +71,7 @@ export default function PersonalHome() {
           <Text style={st.chev}>›</Text>
         </Press>
       ) : null}
+      <PendingBanner />
       {failed ? <Sub>숫자를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.</Sub> : null}
 
       {/* ④ 바로가기 */}
@@ -74,7 +81,7 @@ export default function PersonalHome() {
         <MenuRow title="순위" sub="그룹·개인 순위" onPress={() => router.push('/ranking')} />
         <MenuRow title="사용법" onPress={() => router.push('/howto')} />
         <MenuRow title="내 기록" sub="지난 활동과 승인 상태" onPress={() => router.push('/records/me')} />
-        <MenuRow title="설정" last onPress={() => router.push('/personal/settings')} />
+        <MenuRow title="설정" sub="내 정보, 비밀번호, 로그아웃" last onPress={() => router.push('/personal/settings')} />
       </View></View>
     </Screen>
   );

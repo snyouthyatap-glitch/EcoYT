@@ -1,6 +1,8 @@
 // 앱 전체 상태. 외부 라이브러리 없이 useSyncExternalStore로 구독한다.
 import { useSyncExternalStore } from 'react';
-import { kvGet, kvSet } from './db';
+import { randomUUID } from 'expo-crypto';
+import { onPasswordRequired, onSignedOut, onUpgradeRequired } from './api/client';
+import { kvGet, kvSet, loadPoints } from './db';
 import type { AppConfig, Member, PhotoGuide, PhotoGuideMode, RoutePoint } from './types';
 
 export type GroupEntry = {
@@ -9,6 +11,9 @@ export type GroupEntry = {
 };
 export type PersonalEntry = { type: 'personal' };
 
+/** 사진 파일은 문서 폴더(photos.ts)에 두고 여기에는 이름만 */
+export type PhotoRef = { id: string; taken_at: string };
+
 export type PloggingSession = {
   client_activity_id: string;
   entry: GroupEntry | PersonalEntry;
@@ -16,15 +21,14 @@ export type PloggingSession = {
   ended_at: string | null;
   counts: Record<string, number>;
   location_denied: boolean;
-  photos: { uri: string; taken_at: string }[];
-  weight_kg: number | null;
+  photos: PhotoRef[];
   photo_guide_mode: PhotoGuideMode;
   distance_m: number;
 };
 
 export type LastResult = {
   client_activity_id: string; entry: GroupEntry | PersonalEntry; counts: Record<string, number>;
-  distance_m: number; weight_kg: number; points: RoutePoint[];
+  distance_m: number; weight_kg: number; points: RoutePoint[]; finished_at: string;
 };
 
 type State = {
@@ -33,16 +37,18 @@ type State = {
   session: PloggingSession | null;
   points: RoutePoint[];      // 진행 중 기록의 위치 점 (폰 DB에도 저장됨)
   lastResult: LastResult | null;
-  demoGuideMode: PhotoGuideMode | null; // 시연 메뉴에서 덮어쓴 사진 안내 방식
+  upgrade: boolean;          // 앱 업데이트가 필요함
 };
 
+const savedSession = kvGet<PloggingSession>('session');
 let state: State = {
-  config: null,
+  config: kvGet<AppConfig>('config'), // 지난번 설정으로 먼저 그리고, 새 설정이 오면 바꾼다 (인터넷이 약해도 시작 가능)
   member: kvGet<Member>('member'),
-  session: kvGet<PloggingSession>('session'),
-  points: [],
+  session: savedSession,
+  // 화면 없이 위치 작업만 다시 켜질 때도 이어서 계산하도록 처음부터 불러온다
+  points: savedSession ? loadPoints(savedSession.client_activity_id) : [],
   lastResult: kvGet<LastResult>('last_result'),
-  demoGuideMode: kvGet<PhotoGuideMode>('demo_guide_mode'),
+  upgrade: false,
 };
 const listeners = new Set<() => void>();
 
@@ -50,10 +56,10 @@ export function getState(): State { return state; }
 
 export function setState(patch: Partial<State>): void {
   state = { ...state, ...patch };
+  if ('config' in patch) kvSet('config', patch.config);
   if ('member' in patch) kvSet('member', patch.member);
   if ('session' in patch) kvSet('session', patch.session);
   if ('lastResult' in patch) kvSet('last_result', patch.lastResult);
-  if ('demoGuideMode' in patch) kvSet('demo_guide_mode', patch.demoGuideMode);
   listeners.forEach((l) => l());
 }
 
@@ -82,6 +88,24 @@ export function findGuide(config: AppConfig | null, code: PhotoGuideMode): Photo
   return photoGuides(config).find((g) => g.code === code) ?? cur ?? FALLBACK_GUIDES[0];
 }
 
-export function guideMode(): PhotoGuideMode {
-  return state.demoGuideMode ?? state.config?.rules.photo_guide_mode ?? 'bag';
+export const guideMode = (): PhotoGuideMode => state.config?.rules.photo_guide_mode ?? 'bag';
+
+export function newSession(entry: GroupEntry | PersonalEntry): PloggingSession {
+  return {
+    client_activity_id: randomUUID(), entry, started_at: '', ended_at: null, counts: {},
+    location_denied: false, photos: [], photo_guide_mode: guideMode(), distance_m: 0,
+  };
 }
+
+/** 이 시각을 넘기면 서버가 기록을 받지 않는다 (센터 설정의 최대 시간) */
+export function maxEndMs(s: PloggingSession): number {
+  return new Date(s.started_at).getTime() + (state.config?.rules.max_hours ?? 4) * 3600000;
+}
+
+/** 로그아웃·탈퇴로 나가는 중. 이때는 '로그인 필요' 이동을 하지 않는다 */
+export const leavingMember = { current: false };
+
+// 다른 곳에서 비밀번호가 초기화돼 로그인이 풀리면 회원 정보를 지운다
+onSignedOut.current = () => setState({ member: null });
+onPasswordRequired.current = () => { if (state.member) setState({ member: { ...state.member, must_change_password: true } }); };
+onUpgradeRequired.current = () => setState({ upgrade: true });

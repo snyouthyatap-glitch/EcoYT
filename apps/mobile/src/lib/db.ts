@@ -2,7 +2,7 @@
 import { openDatabaseSync } from 'expo-sqlite';
 import type { RoutePoint } from './types';
 
-const db = openDatabaseSync('jigurobge.db');
+const db = openDatabaseSync('jigurobge-v1.db');
 db.execSync(`
   pragma journal_mode = wal;
   create table if not exists kv (key text primary key, value text not null);
@@ -10,7 +10,8 @@ db.execSync(`
   create index if not exists points_activity on points (activity_id, t);
   create table if not exists outbox (
     activity_id text primary key, body text not null, status text not null default 'waiting',
-    tries integer not null default 0, next_try_at integer not null default 0, last_error text
+    tries integer not null default 0, next_try_at integer not null default 0, last_error text,
+    created_at integer not null default 0
   );
 `);
 
@@ -35,20 +36,24 @@ export function deletePoints(activityId: string): void {
   db.runSync('delete from points where activity_id = ?', activityId);
 }
 
-export type OutboxRow = { activity_id: string; body: string; status: string; tries: number; next_try_at: number; last_error: string | null };
+export type OutboxRow = {
+  activity_id: string; body: string; status: 'waiting' | 'sending' | 'done' | 'failed';
+  tries: number; next_try_at: number; last_error: string | null; created_at: number;
+};
 export function outboxAdd(activityId: string, body: unknown): void {
-  db.runSync('insert or replace into outbox (activity_id, body) values (?, ?)', activityId, JSON.stringify(body));
-}
-export function outboxDue(now: number): OutboxRow[] {
-  // 'sending'은 보내다 앱이 꺼진 줄. 사진 크기 0으로 거절된 줄(이전 버전 버그)도 다시 보낸다
-  return db.getAllSync<OutboxRow>(
-    "select * from outbox where (status in ('waiting', 'sending') or (status = 'failed' and last_error like '사진이 너무 커요%')) and next_try_at <= ?", now);
+  db.runSync('insert or replace into outbox (activity_id, body, created_at) values (?, ?, ?)', activityId, JSON.stringify(body), Date.now());
 }
 export function outboxAll(): OutboxRow[] {
-  return db.getAllSync<OutboxRow>('select * from outbox');
+  return db.getAllSync<OutboxRow>('select * from outbox order by created_at desc');
+}
+export function outboxGet(activityId: string): OutboxRow | null {
+  return db.getFirstSync<OutboxRow>('select * from outbox where activity_id = ?', activityId);
+}
+export function outboxDelete(activityId: string): void {
+  db.runSync('delete from outbox where activity_id = ?', activityId);
 }
 export function outboxUpdate(activityId: string, patch: Partial<Pick<OutboxRow, 'status' | 'tries' | 'next_try_at' | 'last_error'>>): void {
-  const cur = db.getFirstSync<OutboxRow>('select * from outbox where activity_id = ?', activityId);
+  const cur = outboxGet(activityId);
   if (!cur) return;
   const n = { ...cur, ...patch };
   db.runSync('update outbox set status = ?, tries = ?, next_try_at = ?, last_error = ? where activity_id = ?',

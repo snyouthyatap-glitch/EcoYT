@@ -12,7 +12,7 @@ export function GroupPicker({ groups, value, onChange }: { groups: Group[]; valu
 
   if (value) {
     return (
-      <Pressable style={st.picked} onPress={() => onChange(null)} accessibilityHint="눌러서 다시 고르기">
+      <Pressable accessibilityRole="button" style={st.picked} onPress={() => onChange(null)} accessibilityHint="눌러서 다시 고르기">
         <Text style={st.pickedText}>{value.name}</Text>
         <Text style={st.change}>바꾸기</Text>
       </Pressable>
@@ -23,7 +23,7 @@ export function GroupPicker({ groups, value, onChange }: { groups: Group[]; valu
       <TextInput value={q} onChangeText={setQ} placeholder="그룹 이름을 검색하세요 (예: 야탑초, ㅇㅌㅊ)" style={st.input}
         returnKeyType="search" autoCorrect={false} accessibilityLabel="그룹 검색" placeholderTextColor={color.sub} />
       {found.map((g) => (
-        <Pressable key={g.id} style={st.item} onPress={() => onChange(g)}>
+        <Pressable accessibilityRole="button" key={g.id} style={st.item} onPress={() => onChange(g)}>
           <Text style={st.itemText}>{g.name}</Text>
           {g.aliases.length ? <Text style={st.alias}>{g.aliases.join(', ')}</Text> : null}
         </Pressable>

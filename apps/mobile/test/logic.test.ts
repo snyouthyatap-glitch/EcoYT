@@ -1,6 +1,8 @@
 // 실행: node --experimental-strip-types --test test/
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { ageOf, birthOk, compareVersion, formatBirth, formatPhone, phoneOk } from '../src/lib/date.ts';
+import { fitView, tilesFor, toView } from '../src/lib/tiles.ts';
 import { layoutGrid, buttonHeight } from '../src/lib/plogging/grid.ts';
 import { acceptPoint, totalDistance, gapCount, downsample, splitSegments } from '../src/lib/location/filter.ts';
 import { ploggingCarbonKg, comparisonText } from '../src/lib/carbon.ts';
@@ -62,4 +64,39 @@ test('쉬운 비유', () => {
   assert.equal(comparisonText(0.8, items), '페트병 10개');
   assert.equal(comparisonText(13.2, items), '소나무 2그루');
   assert.equal(comparisonText(0.04, items), '페트병 0.5개');
+});
+
+test('생년월일: 달력에 있는 날, 오늘까지, 만 3~110세', () => {
+  const now = new Date(2026, 11, 29);
+  assert.equal(formatBirth('20150803'), '2015-08-03');
+  assert.equal(birthOk('2015-08-03', now), true);
+  assert.equal(birthOk('2015-02-30', now), false);
+  assert.equal(birthOk('2027-01-01', now), false);
+  assert.equal(birthOk('2025-01-01', now), false);
+  assert.equal(ageOf('2012-12-30', now), 13);
+  assert.equal(ageOf('2012-12-29', now), 14);
+});
+
+test('연락처 표시와 버전 비교', () => {
+  assert.equal(formatPhone('01012345678'), '010-1234-5678');
+  assert.equal(formatPhone('0111234567'), '011-123-4567');
+  assert.equal(phoneOk('0212345678'), false);
+  assert.ok(compareVersion('1.2.0', '1.10.0') < 0);
+  assert.equal(compareVersion('1.0.0', '1.0'), 0);
+});
+
+test('경로 지도: 경로 전체가 상자 안에 들어오고 지도 조각이 상자를 덮는다', () => {
+  const pts: RoutePoint[] = [[37.41, 127.12, 0, 5], [37.42, 127.13, 60, 5], [37.405, 127.128, 120, 5]];
+  const v = fitView(pts, 300, 200, 20);
+  for (const p of pts) {
+    const [x, y] = toView(v, p);
+    assert.ok(x >= 19 && x <= 281 && y >= 19 && y <= 181, `${x},${y}`);
+  }
+  const t = tilesFor(v);
+  assert.ok(Math.min(...t.map((a) => a.x)) <= 0 && Math.max(...t.map((a) => a.x + a.size)) >= 300);
+  assert.ok(Math.min(...t.map((a) => a.y)) <= 0 && Math.max(...t.map((a) => a.y + a.size)) >= 200);
+  assert.ok(t.length <= 12);
+  // 제자리에 서 있던 기록도 계산이 깨지지 않는다
+  const one = fitView([pts[0]], 300, 200, 20, 18);
+  assert.ok(one.z <= 19 && toView(one, pts[0]).every(Number.isFinite));
 });
